@@ -1,0 +1,26 @@
+# secrets · 绝对不能 commit
+.dev.vars
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+secrets/
+
+# wrangler
+.wrangler/
+.miniflare/
+dist/
+
+# node
+node_modules/
+.pnpm-store/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
