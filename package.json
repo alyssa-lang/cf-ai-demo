@@ -1,0 +1,18 @@
+{
+  "name": "cf-ai-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CF AI Demo — 5 分钟产品对照 CF AI Gateway vs OpenRouter",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260520.1",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.93.0"
+  }
+}

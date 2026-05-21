@@ -1,0 +1,41 @@
+name = "cf-ai-demo"
+main = "src/index.ts"
+compatibility_date = "2026-05-20"
+compatibility_flags = ["nodejs_compat"]
+
+# Pages-style static assets — Worker 同时 serve API + 前端
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Workers AI（边缘推理 + Dynamic Routing fallback）
+# remote=true：让 wrangler dev 本地也能调真 Workers AI（不加的话 local mode 报 "Binding AI needs to be run remotely"）
+# 副作用：会消耗 neurons（free tier 10K/day 内）；需要 wrangler login 或 CLOUDFLARE_API_TOKEN
+[ai]
+binding = "AI"
+remote = true
+
+# KV（限流计数 + 全局统计）
+# 创建于 2026-05-21 (M4)：wrangler kv namespace create DEMO_KV
+[[kv_namespaces]]
+binding = "DEMO_KV"
+id = "0cf7a2ee4ef842f6b8132dacbde6ca42"
+
+# D1（demo session metadata）
+# 创建于 2026-05-21 (M4)：wrangler d1 create cf-ai-demo (region APAC)
+[[d1_databases]]
+binding = "DEMO_DB"
+database_name = "cf-ai-demo"
+database_id = "c82964a3-6c3d-4102-93fb-fb00a5c8e48d"
+migrations_dir = "migrations"
+
+# ─── Secrets（用 wrangler secret put 注入，不写文件） ───
+# 必须：CF_ACCOUNT_ID / CF_AIG_ID / CF_AIG_TOKEN / OPENROUTER_API_KEY
+# 可选（高级模式）：DEEPSEEK_API_KEY / MIMO_API_KEY
+
+[vars]
+# 公开配置（非 secret），可在代码里通过 env.* 读
+DEFAULT_MODEL = "deepseek/deepseek-v4-flash:free"
+EDGE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+DAILY_IP_LIMIT = "30"
+DAILY_ADVANCED_LIMIT = "5"
