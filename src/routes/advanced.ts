@@ -2,13 +2,15 @@
  * POST /api/advanced/{vendor}  · 高级模式 · 真闭源 vendor 演示
  * GET  /api/advanced/quota     · 拉今日剩余次数
  *
- * M3：完整实现 KV 计数（日 5 次） + UI 流程；真调 vendor 留 M6
- * M5：D1 写一条 endpoint='advanced-{ds|mimo}'（含 KV 超限时也记一条 error）
+ * M3：完整实现 KV 计数（日 5 次） + UI 流程；真调 vendor 留 M4 注 secret
+ * M5：D1 写一条 endpoint='advanced-{ds|mimo}'
  */
 
 import { json, jsonError } from "../lib/respond.js";
 import { checkAndIncrement, peek } from "../lib/ratelimit.js";
 import { recordSession, hashIp, type EndpointLabel } from "../lib/db.js";
+import { callDeepSeekViaAIG } from "../lib/ds.js";
+import { callMiMoDirect } from "../lib/mimo.js";
 import type {
   AdvancedDemoRequest,
   AdvancedDemoResponse,
@@ -86,24 +88,50 @@ export async function handleAdvancedDemo(
   const t0 = performance.now();
   let text: string;
   let simulated: boolean;
+  let actualModel: string;
+  let tokensIn: number | null = null;
+  let tokensOut: number | null = null;
+
   if (!hasKey) {
     text = mockText(vendor, body.prompt);
     simulated = true;
+    actualModel = vendor === "ds" ? "deepseek (no key)" : "mimo (no key)";
   } else {
-    // 真 vendor 调用代码（OpenAI-compatible /chat/completions）M6 接入；
-    // M5 保留 placeholder 行为：keys 已配 → simulated=false，但 text 是占位
-    text = `[真演 ${vendorLabel(vendor)} 待接入 · keys 已配，真调代码 M6 milestone 接入]`;
-    simulated = false;
+    // M6 真调：DS 走 AIG（BYOK 完整路径） · MiMo 直连（AIG 不支持）
+    try {
+      const r = vendor === "ds"
+        ? await callDeepSeekViaAIG(env, body.prompt, 200)
+        : await callMiMoDirect(env, body.prompt, 200);
+      text = r.text;
+      actualModel = r.model;
+      tokensIn = r.promptTokens || null;
+      tokensOut = r.completionTokens || null;
+      simulated = false;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "unknown upstream error";
+      const latencyErr = Math.round(performance.now() - t0);
+      recordSession(env, ctx, {
+        session_id: body.session_id,
+        endpoint,
+        model: vendor === "ds" ? "deepseek-chat" : "mimo-v2-flash",
+        latency_ms: latencyErr,
+        status: "error",
+        ip_hash: ipHash,
+        error_msg: msg,
+      });
+      return jsonError(502, "vendor_error", msg);
+    }
   }
   const latency = Math.round(performance.now() - t0);
 
   recordSession(env, ctx, {
     session_id: body.session_id,
     endpoint,
-    model: vendor === "ds" ? "deepseek" : "mimo",
+    model: actualModel,
     latency_ms: latency,
     status: "success",
-    tokens_out: Math.max(1, Math.round(text.length / 3)),
+    tokens_in: tokensIn,
+    tokens_out: tokensOut ?? Math.max(1, Math.round(text.length / 3)),
     ip_hash: ipHash,
   });
 
@@ -124,5 +152,5 @@ function vendorLabel(v: AdvancedVendor): string {
 
 function mockText(vendor: AdvancedVendor, prompt: string): string {
   const label = vendorLabel(vendor);
-  return `[${label} 真演占位 · M6 部署后接真 key]\n你的 prompt："${prompt.slice(0, 80)}${prompt.length > 80 ? "…" : ""}"\nAIG dashboard 已记录此 BYOK 调用，真演时此处显示 ${label} 真实回复 + latency + cost。`;
+  return `[${label} 真演占位 · 后续接真 key]\n你的 prompt："${prompt.slice(0, 80)}${prompt.length > 80 ? "…" : ""}"\nAIG dashboard 已记录此 BYOK 调用，真演时此处显示 ${label} 真实回复 + latency + cost。`;
 }
