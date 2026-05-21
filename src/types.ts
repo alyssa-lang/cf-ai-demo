@@ -1,5 +1,5 @@
 /**
- * 类型定义 — Worker env + API request/response 契约（M3）。
+ * 类型定义 — Worker env + API request/response 契约（M4）。
  */
 
 export interface Env {
@@ -7,10 +7,12 @@ export interface Env {
   ASSETS: Fetcher;
   AI: Ai;
   DEMO_KV: KVNamespace;
+  DEMO_DB: D1Database;
 
   // vars
   DEFAULT_MODEL: string;
   EDGE_MODEL: string;
+  DAILY_IP_LIMIT: string;
   DAILY_ADVANCED_LIMIT: string;
 
   // secrets
