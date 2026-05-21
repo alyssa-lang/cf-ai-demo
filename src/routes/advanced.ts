@@ -3,12 +3,12 @@
  * GET  /api/advanced/quota     · 拉今日剩余次数
  *
  * M3：完整实现 KV 计数（日 5 次） + UI 流程；真调 vendor 留 M6
- *     若 env.{DEEPSEEK,MIMO}_API_KEY 未配置 → simulated=true，回 mock 文本
- *     若已配置 → 返回 placeholder（真调代码 M6 接入）
+ * M5：D1 写一条 endpoint='advanced-{ds|mimo}'（含 KV 超限时也记一条 error）
  */
 
 import { json, jsonError } from "../lib/respond.js";
 import { checkAndIncrement, peek } from "../lib/ratelimit.js";
+import { recordSession, hashIp, type EndpointLabel } from "../lib/db.js";
 import type {
   AdvancedDemoRequest,
   AdvancedDemoResponse,
@@ -28,6 +28,10 @@ function scopeKey(vendor: AdvancedVendor): string {
   return `adv:${vendor}`;
 }
 
+function endpointLabel(vendor: AdvancedVendor): EndpointLabel {
+  return vendor === "ds" ? "advanced-ds" : "advanced-mimo";
+}
+
 export async function handleAdvancedQuota(_request: Request, env: Env): Promise<Response> {
   const limit = dailyLimit(env);
   const [ds, mimo] = await Promise.all([
@@ -45,6 +49,7 @@ export async function handleAdvancedDemo(
   vendor: AdvancedVendor,
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
 ): Promise<Response> {
   let body: AdvancedDemoRequest;
   try {
@@ -56,8 +61,20 @@ export async function handleAdvancedDemo(
   if (!body.session_id) return jsonError(400, "bad_request", "session_id is required");
 
   const limit = dailyLimit(env);
+  const ipHash = await hashIp(request.headers.get("cf-connecting-ip") || "unknown");
+  const endpoint = endpointLabel(vendor);
+
   const rl = await checkAndIncrement(env, scopeKey(vendor), "global", limit);
   if (!rl.allowed) {
+    recordSession(env, ctx, {
+      session_id: body.session_id,
+      endpoint,
+      model: vendor === "ds" ? "deepseek" : "mimo",
+      latency_ms: 0,
+      status: "error",
+      ip_hash: ipHash,
+      error_msg: `vendor daily quota ${limit} exhausted`,
+    });
     return jsonError(
       429,
       "advanced_quota_exhausted",
@@ -73,10 +90,22 @@ export async function handleAdvancedDemo(
     text = mockText(vendor, body.prompt);
     simulated = true;
   } else {
+    // 真 vendor 调用代码（OpenAI-compatible /chat/completions）M6 接入；
+    // M5 保留 placeholder 行为：keys 已配 → simulated=false，但 text 是占位
     text = `[真演 ${vendorLabel(vendor)} 待接入 · keys 已配，真调代码 M6 milestone 接入]`;
     simulated = false;
   }
   const latency = Math.round(performance.now() - t0);
+
+  recordSession(env, ctx, {
+    session_id: body.session_id,
+    endpoint,
+    model: vendor === "ds" ? "deepseek" : "mimo",
+    latency_ms: latency,
+    status: "success",
+    tokens_out: Math.max(1, Math.round(text.length / 3)),
+    ip_hash: ipHash,
+  });
 
   const resp: AdvancedDemoResponse = {
     vendor,

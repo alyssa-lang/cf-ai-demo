@@ -3,17 +3,23 @@
  *
  * 演示能力：③ Dynamic Routing 跨产品 fallback
  * M2：双 fetch 模拟 — 真 invalid AIG（down）+ 真 WAI binding（fallback）
- * 5 events: cf ok(mock) / or ok(mock) / cf down(真) / cf fallback(真) / or 5xx(mock)
+ * M5：写一条 endpoint='routing-demo' 的汇总记录
+ *     WAI fallback 成功 → status='fallback'；WAI 也失败 → status='error'
  */
 
 import { json, jsonError } from "../lib/respond.js";
 import { callAIGOpenRouter } from "../lib/aig.js";
 import { callWorkersAI } from "../lib/wai.js";
+import { recordSession, hashIp } from "../lib/db.js";
 import type { Env, RoutingDemoRequest, RoutingDemoResponse, RoutingEvent } from "../types.js";
 
 const INVALID_MODEL_ID = "deepseek/deepseek-v0-does-not-exist:free";
 
-export async function handleRoutingDemo(request: Request, env: Env): Promise<Response> {
+export async function handleRoutingDemo(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
   let body: RoutingDemoRequest;
   try {
     body = (await request.json()) as RoutingDemoRequest;
@@ -24,6 +30,7 @@ export async function handleRoutingDemo(request: Request, env: Env): Promise<Res
     return jsonError(400, "bad_request", "session_id is required");
   }
 
+  const ipHash = await hashIp(request.headers.get("cf-connecting-ip") || "unknown");
   const events: RoutingEvent[] = [];
   const baseTs = Date.now();
 
@@ -45,9 +52,13 @@ export async function handleRoutingDemo(request: Request, env: Env): Promise<Res
   }
 
   const tWai = performance.now();
+  let fallbackLatency: number | undefined;
+  let fallbackOk = false;
   try {
     await callWorkersAI(env, env.EDGE_MODEL, "ping", 5);
-    events.push({ ts: baseTs + 1900, route: "cf", status: "fallback", vendor: "workers-ai", latency_ms: Math.round(performance.now() - tWai) });
+    fallbackLatency = Math.round(performance.now() - tWai);
+    fallbackOk = true;
+    events.push({ ts: baseTs + 1900, route: "cf", status: "fallback", vendor: "workers-ai", latency_ms: fallbackLatency });
   } catch (err) {
     events.push({
       ts: baseTs + 1900,
@@ -64,6 +75,16 @@ export async function handleRoutingDemo(request: Request, env: Env): Promise<Res
     status: "5xx",
     vendor: "openrouter",
     error: "provider.order exhausted, no fallback configured",
+  });
+
+  recordSession(env, ctx, {
+    session_id: body.session_id,
+    endpoint: "routing-demo",
+    model: fallbackOk ? env.EDGE_MODEL : INVALID_MODEL_ID,
+    latency_ms: fallbackLatency ?? Math.round(performance.now() - tBad),
+    status: fallbackOk ? "fallback" : "error",
+    ip_hash: ipHash,
+    error_msg: fallbackOk ? null : "fallback chain failed",
   });
 
   const resp: RoutingDemoResponse = { events };

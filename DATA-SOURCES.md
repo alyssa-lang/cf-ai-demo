@@ -37,7 +37,7 @@
 1. 登录 `openrouter.ai` 注册账号
 2. **不用充值** — Free plan 直接可用：25+ free models · 50 reqs/day
 3. Keys → Create Key → 命名 `cf-ai-demo`
-4. 复制 `sk-or-v1-...` → 记到 `OPENROUTER_API_KEY`
+4. 复制 `你的 OR API key（以 sk‑or 开头）` → 记到 `OPENROUTER_API_KEY`
 
 **验证 key 可用** + 验证 free 模型存在：
 ```bash
@@ -161,7 +161,7 @@ curl -sS -w '\nHTTP %{http_code}\n' \
 
 - Settings → Rate Limiting → 启用
 - 每 Gateway 每分钟最多 60 次
-- 这是 demo 内部保护，客户层面的 IP 限流由 Worker KV 实现
+- 这是 AIG 自我保护（防止 Worker bug 打爆 AIG），不是客户侧限流。2026-05-21 v2.2 后 demo 不再设通用 IP 限流，仅高级模式 5/day
 
 ---
 
@@ -178,7 +178,7 @@ wrangler secret put CF_AIG_ID
 # 粘贴 cf-ai-demo-main 的 gateway ID
 
 wrangler secret put OPENROUTER_API_KEY
-# 粘贴 sk-or-v1-...
+# 粘贴 你的 OR API key（以 sk‑or 开头）
 
 # 可选（高级模式按钮触发时用）
 wrangler secret put DEEPSEEK_API_KEY
@@ -285,10 +285,11 @@ UI 反馈：
 
 OR free tier 50 reqs/day 是**每个 OR key 的全局限额**。如果 demo URL 被大量访问，1 个 key 不够：
 
-**解决方案**：
-1. **AIG cache 保护**：相同 prompt 第二次起命中缓存，不调 OR
-2. **限流**：客户 IP 每天最多 30 次 demo（Worker KV 计数）
-3. **多 key 轮转**（如需）：注入多个 OR key（`OPENROUTER_API_KEY_1`、`_2`、`_3`...），Worker 随机选
+**解决方案**（2026-05-21 v2.2 修订：去掉通用 IP 限流）：
+1. **AIG cache 保护**：相同 prompt 第二次起命中缓存，不调 OR — 这是最重要的一层
+2. **vendor 自然限流**：撞到 OR 50 RPD 时返 429，前端 demo 文案就是这个故事
+3. **Dynamic Routing fallback**：OR 不可用 → AIG 自动切 Workers AI（demo 主线 §3.3）
+4. **多 key 轮转**（如需）：注入多个 OR key（`OPENROUTER_API_KEY_1`、`_2`、`_3`...），Worker 随机选
 
 ### 6.3 高级模式预算（用户已有 key 的 trial credit）
 
@@ -340,9 +341,10 @@ OR free 模型的数据政策需按 endpoint 看 — demo footer 加链接说明
 - AIG Dynamic Routing 切到 WAI primary
 - demo 体验降级但不挂
 
-### 8.3 客户超 IP 限流（30/day）
+### 8.3 客户高级模式真演超限（5/day per vendor）
 
-- 返回 429 + 友好提示："今日 30 次额度已用完，欢迎 fork repo 自己跑无限次"
+- 返回 429 + 友好提示："今日 DS/MiMo 真演配额 5 次已用完 · 明天再试或自配 key"
+- 主线 4 个能力（Cache / BYOK / Routing / 边缘）不受此限
 
 ### 8.4 高级模式 key 耗尽
 

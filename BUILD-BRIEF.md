@@ -58,7 +58,7 @@ cf-ai-demo/
 │   │   ├── aig.ts               ← AI Gateway 调用封装
 │   │   ├── or.ts                ← OpenRouter 调用封装
 │   │   ├── wai.ts               ← Workers AI binding 封装
-│   │   └── ratelimit.ts         ← IP 限流（KV 计数）
+│   │   └── ratelimit.ts         ← KV 计数限流（M5 起仅高级模式 5/day 用）
 │   └── types.ts                 ← TypeScript 类型
 ├── public/                      ← Cloudflare Pages 静态资源
 │   ├── index.html               ← 单页应用主屏
@@ -295,28 +295,15 @@ database_id = "<run: wrangler d1 create cf-ai-demo>"
 
 ---
 
-## 6. IP 限流实现
+## 6. 限流策略（2026-05-21 v2.2 修订）
 
-`src/lib/ratelimit.ts`：
+通用 IP 30/day 限流已**移除**。4 层兜底已够：
+1. **AIG cache** — 重复请求 0 调用上游
+2. **OR free 50 RPD** — vendor 自然限流
+3. **Workers AI 10K neurons/day** — CF 自然限流
+4. **高级模式 5/day（per vendor）** — `src/lib/ratelimit.ts` + KV `adv:{vendor}:global:{date}`，保护用户 trial credit（DATA-SOURCES §5.6）
 
-```typescript
-export async function checkRateLimit(env: Env, ip: string): Promise<boolean> {
-  const today = new Date().toISOString().slice(0, 10)  // YYYY-MM-DD
-  const key = `rl:${ip}:${today}`
-  const current = parseInt(await env.DEMO_KV.get(key) || '0')
-  if (current >= 30) return false  // 超限
-  await env.DEMO_KV.put(key, String(current + 1), { expirationTtl: 86400 })
-  return true
-}
-```
-
-调用：
-```typescript
-const ip = request.headers.get('cf-connecting-ip') || 'unknown'
-if (!await checkRateLimit(env, ip)) {
-  return new Response(JSON.stringify({ error: 'rate_limit', message: '今日已达 30 次上限，请明天再试或 fork repo 自己跑' }), { status: 429 })
-}
-```
+`src/lib/ratelimit.ts` 保留通用 `checkAndIncrement(scope, id, limit)` API 供未来需要时扩展。
 
 ---
 

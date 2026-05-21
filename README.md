@@ -84,7 +84,7 @@ cf-ai-demo/
 | DeepSeek / MiMo key（已有，仅高级模式调用） | $0 |
 | **合计起步预算** | **$0** |
 
-按 AIG cache 命中率 50% 估算 + 每个 IP 30 次/天限流，能撑相当客户访问量。如 OR free quota 不够可加 OR 账号轮转。
+按 AIG cache 命中率 50% 估算，4 层兜底（AIG cache / OR free 50 RPD / WAI 10K neurons / 高级模式独立 5/day）足以撑客户访问量。如 OR free quota 不够可加 OR 账号轮转。
 
 ## 嵌入旧资产
 

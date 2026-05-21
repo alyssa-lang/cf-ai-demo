@@ -493,9 +493,11 @@ GET  /api/stats                 → 累计统计（由 KV 存储）
 
 ## 10. 限流策略
 
-- 客户 IP 每天调 demo 上限 30 次（KV 存计数 + Cloudflare WAF 规则）
-- 超限返回 `429 Too Many Requests · 请明天再试或 fork repo 自己跑`
-- 闭源模型按 Budget Limit 限制：当日 < $0.50 触发降级到只演示 Cache + Routing（不调真实 vendor）
+> 2026-05-21 v2.2 修订：移除通用 IP 30/day 限流。4 层兜底已够：AIG cache（重复请求不消耗上游）/ OR free 50 RPD（vendor 自然限）/ Workers AI 10K neurons/day / 高级模式独立 5/day（保护用户真 vendor key 配额）。
+
+- **高级模式真闭源 vendor** · 日 5 次/vendor（KV `adv:{ds|mimo}:global:{date}`，DATA-SOURCES §5.6）
+- 超限返回 `429 advanced_quota_exhausted · 明天再试或自配 key`
+- OR free quota 耗尽 → 自动 fallback 到 Workers AI（Dynamic Routing demo 故事）
 
 ---
 
@@ -543,6 +545,7 @@ GET  /api/stats                 → 累计统计（由 KV 存储）
 | **2026-05-20 v2.1** | **主底层 `v3:free` → `v4-flash:free`** | OR 已下线 `v3:free` 端点（CLI 实测 HTTP 400 `not a valid model ID`）；同步修正 §3 中 AIG URL 路径，去掉 `/openrouter/` 后面那截 `/api/v1/`（详 DATA-SOURCES §3.3.1） |
 | **2026-05-21 v2** | **闭源用 Choice B 模拟模式 + 高级模式 DS/MiMo 真演** | 诚实标注前提下，零预算讲透"AIG 支持闭源"故事 |
 | **2026-05-21 v2** | **Dynamic Routing fallback 改 Workers AI Llama 70B** | 跨产品 fallback 故事比 OR→OpenAI 更精彩 |
+| **2026-05-21 v2.2** | **移除通用 IP 30/day 限流** | 4 层兜底（AIG cache / OR free 50 RPD / WAI 10K neurons / 高级模式独立限）已够；通用 IP 限流主要卡 dev 自己。高级模式 5/day 保留 |
 
 ---
 
