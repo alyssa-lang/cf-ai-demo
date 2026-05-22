@@ -24,7 +24,7 @@
 | 客户类型 | 现状 | 主推能力 |
 |---|---|---|
 | 已用 OpenAI 直连 | 没缓存、没限流、key 失控 | Response Cache + Rate Limit + 观测 |
-| 已用 OpenRouter | 5.5% 平台费 + 没 response cache | Cache + BYOK 0% |
+| 已用 OpenRouter | BYOK 5% 平台费 + 没 response cache | Cache + BYOK 0% |
 | 已用 Bedrock / Azure | 跨云锁定、模型受限 | Dynamic Routing 跨厂商 fallback |
 | 自建 RAG / Agent | 拼装疲劳 | 全栈整合 + Workers AI 边缘 |
 | 评估中 | 还没下决心 | 免费 tier + 30 分钟 PoC |
@@ -39,7 +39,7 @@
 0:00  ─ 客户打开 demo URL
 0:30  ⭐ WOW 1 · 双路并排 progress bar 跑同一 prompt
 1:00  ⭐ WOW 2 · 再点一次提交 → CF 缓存命中 0ms 闪光
-2:00  ⭐ WOW 3 · 拖滑块 → 月账单对比 CF $0 / OR $550
+2:00  ⭐ WOW 3 · 拖滑块 → 月账单对比 CF $0 / OR $500
 3:00  ⭐ WOW 4 · 点"模拟 vendor 故障" → CF 自动 fallback / OR 5xx
 4:00  ⭐ WOW 5 · 切到"边缘推理" → WAI Llama 70B 实测低延迟
 4:30  辅线 · AIG dashboard 截图浮窗 + 不训练承诺脚注
@@ -52,7 +52,7 @@
 |---|---|---|
 | 0:30 | "原来 CF 能调 Claude / GPT？" | "AIG 4 种路径全接：built-in / BYOK / Unified Billing / Custom Provider。当前 demo 跑免费模型展示能力，真要接 Claude 改个 key 就行" |
 | 1:00 | "等等，第二次为啥这么快还 0 token？" | "Response Cache —— 重复请求<strong>完全不调用上游</strong>，连 OR free 50 RPD 配额都不消耗。这是 OR 自己网关没有的" |
-| 2:00 | "5.5% 平台费一年烧 6,600？" | "BYOK 路径 CF 0% 手续费 + 缓存省的 OR 调用 = 你应用付费的那天就是真金白银" |
+| 2:00 | "BYOK 5% 平台费一年烧 6,000？" | "BYOK 路径 CF 0% 手续费 + 缓存省的 OR 调用 = 你应用付费的那天就是真金白银（OR 前 1M req/月免费）" |
 | 3:00 | "OR 限流 / 上游挂了怎么办？" | "Dynamic Routing 现场点按钮 → OR 故意失败 → CF 自有 GPU Workers AI 接管，**跨产品 fallback**" |
 | 4:00 | "Llama 70B 居然这么快" | "Workers AI 自有 GPU + 全球 300+ 边缘节点，OR 走第三方 provider 做不到" |
 | 5:00 | "我想自己跑一遍" | "Fork repo + 改 wrangler.toml + 部署 — 30 分钟你就能复刻 demo 给你客户看，全程 $0" |
@@ -139,7 +139,7 @@
 3. 三条横向柱状条实时变长 + 数字滚动：
    - **Vendor 直连**：$10,000
    - **CF AIG BYOK**：$10,000 + $0（绿色）
-   - **OR PAYG**：$10,000 + **$550（红色）**
+   - **OR BYOK**（前 1M req/月免费，超出 5%）：$10,000 + **$500（红色）**
 
 **后端 endpoint**：纯前端计算，无需后端
 
@@ -147,9 +147,9 @@
 - 滑块下方："你的应用每月预估 token 消费"
 - 柱状条上方："对应该路径的月总账单"
 - 红色块用动画从 0 → 全宽 0.5 秒
-- 滑块到 $100k 时，CF 节省数字变成 $5,500 / 月 + 标签"省一辆 iPhone Pro Max"
+- 滑块到 $100k 时，CF 节省数字变成 $5,000 / 月 + 标签"省一辆 iPhone Pro Max"
 
-**客户感知**："$550/月 = 一年 $6,600 = 我招个实习生的成本"
+**客户感知**："$500/月 = 一年 $6,000 = 我招个实习生的成本"（注：OR 前 1M req/月 BYOK 免费，超出后 5%）
 
 ---
 

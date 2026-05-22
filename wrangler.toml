@@ -31,11 +31,10 @@ migrations_dir = "migrations"
 
 # ─── Secrets（用 wrangler secret put 注入，不写文件） ───
 # 必须：CF_ACCOUNT_ID / CF_AIG_ID / CF_AIG_TOKEN / OPENROUTER_API_KEY
-# 可选（高级模式）：DEEPSEEK_API_KEY / MIMO_API_KEY
+# 可选（BYOK 真演）：DEEPSEEK_API_KEY / MIMO_API_KEY
 
 [vars]
 # 公开配置（非 secret），可在代码里通过 env.* 读
 DEFAULT_MODEL = "deepseek/deepseek-v4-flash:free"
 EDGE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-DAILY_IP_LIMIT = "30"
-DAILY_ADVANCED_LIMIT = "5"
+MIMO_MODEL = "mimo-v2.5"

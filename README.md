@@ -37,8 +37,8 @@ cf-ai-demo/
 | # | 能力 | 现场怎么演 |
 |---|---|---|
 | 1 | **Response Cache** | 同 prompt 提交 2 次，CF ⚡ 6ms / $0.00，OR 仍 1.2s / $0.012 |
-| 2 | **BYOK 0% vs OR 5.5%** | 拖滑块设月 token 消费，实时算账单差 |
-| 3 | **Dynamic Routing** | 故意把 OR Custom Provider 弄失败，CF 自动 fallback 到 Workers AI Llama 70B（**跨产品兜底**）/ OR 直接 5xx |
+| 2 | **BYOK 0% vs OR BYOK 5%** | 拖滑块设月 token 消费，实时算账单差（OR 前 1M req/月免费） |
+| 3 | **Dynamic Routing** | 故意把 AIG-BYOK MiMo（闭源 vendor 主路径）弄失败，AIG 自动 fallback 到 Workers AI Llama 70B（**CF 全栈内跨产品兜底**）；右侧 OR 直连对照同时段无 fallback 配置 → 5xx |
 | 4 | **边缘推理 (Workers AI)** | Llama 70B 通过 WAI 边缘 vs OR 走美西 provider，延迟对比 |
 
 ### 辅线 3 个补充（不抢主线）

@@ -1,18 +1,35 @@
 /**
  * POST /api/edge-demo
  *
- * 演示能力：④ Workers AI 边缘推理
- * M2：CF 用 WAI binding · OR 用直连，并发但各自计时
- * M5：记一条 endpoint='edge-demo'，status 按 CF 侧成功与否
+ * 演示能力：④ Workers AI 边缘推理 vs OR 第三方 provider 网络转发
+ *
+ * v17 重构（M9）：
+ *   - 后端拉 request.cf 真元数据（client_ip / country / city / lat / lon / colo）
+ *   - 计算 CF 边缘 colo 与 OR provider datacenter 各自到 client 的距离
+ *   - 拆三段延迟：distance / RTT 估算 / inference（= total - RTT）
+ *   - 返 client / cf_edge / or_provider / cf_timing / or_timing 五块
+ *
+ * CF 路径：走 AIG-WAI compat 端点（含 system prompt + max_tokens 控制输出短）
  */
 
 import { json, jsonError } from "../lib/respond.js";
-import { callWorkersAI } from "../lib/wai.js";
+import { callAIGWorkersAI } from "../lib/aig-wai.js";
 import { callOpenRouterDirect } from "../lib/or.js";
 import { recordSession, hashIp } from "../lib/db.js";
-import type { EdgeDemoRequest, EdgeDemoResponse, Env } from "../types.js";
+import { haversineKm, estimateRttMs, maskIp } from "../lib/geo.js";
+import { lookupColo } from "../lib/cf-colos.js";
+import { lookupProvider } from "../lib/or-providers.js";
+import type { EdgeDemoRequest, Env } from "../types.js";
 
 const OR_EDGE_MODEL = "meta-llama/llama-3.3-70b-instruct";
+
+interface CfRequestMeta {
+  country?: string;
+  city?: string;
+  latitude?: string;
+  longitude?: string;
+  colo?: string;
+}
 
 export async function handleEdgeDemo(
   request: Request,
@@ -29,13 +46,30 @@ export async function handleEdgeDemo(
     return jsonError(400, "bad_request", "prompt is required");
   }
 
-  const cfCtx = (request as Request & { cf?: { colo?: string } }).cf;
-  const edgeRegion = cfCtx?.colo ?? "LOCAL";
-  const ipHash = await hashIp(request.headers.get("cf-connecting-ip") || "unknown");
+  // ─── 拉 request.cf 真元数据 ───
+  const cfCtx = ((request as Request & { cf?: CfRequestMeta }).cf) || {};
+  const clientIp = request.headers.get("cf-connecting-ip") || "unknown";
+  const clientLat = parseFloat(cfCtx.latitude || "0") || 0;
+  const clientLon = parseFloat(cfCtx.longitude || "0") || 0;
+  const colo = lookupColo(cfCtx.colo);
+  const ipHash = await hashIp(clientIp);
 
-  const cfTimed = timed(() => callWorkersAI(env, env.EDGE_MODEL, body.prompt, 120));
-  const orTimed = timed(() => callOpenRouterDirect(env, OR_EDGE_MODEL, body.prompt, 120));
+  // ─── 并发跑 CF + OR ───
+  const cfTimed = timed(() => callAIGWorkersAI(env, env.EDGE_MODEL, body.prompt, 80));
+  const orTimed = timed(() => callOpenRouterDirect(env, OR_EDGE_MODEL, body.prompt, 80));
   const [cfSettled, orSettled] = await Promise.all([cfTimed, orTimed]);
+
+  // ─── 拿 OR provider name（响应里 data.provider 字段）+ 查坐标 ───
+  const orProviderName = orSettled.ok ? (orSettled.value.provider || "Unknown") : "Unknown";
+  const orProvider = lookupProvider(orProviderName);
+
+  // ─── 距离 + 三段延迟 ───
+  const cfDistance = haversineKm(clientLat, clientLon, colo.lat, colo.lon);
+  const orDistance = haversineKm(clientLat, clientLon, orProvider.lat, orProvider.lon);
+  const cfRtt = estimateRttMs(cfDistance);
+  const orRtt = estimateRttMs(orDistance);
+  const cfTotal = cfSettled.latency;
+  const orTotal = orSettled.latency;
 
   if (!cfSettled.ok && !orSettled.ok) {
     const msg = `cf: ${cfSettled.error} · or: ${orSettled.error}`;
@@ -43,7 +77,7 @@ export async function handleEdgeDemo(
       session_id: body.session_id,
       endpoint: "edge-demo",
       model: env.EDGE_MODEL,
-      latency_ms: cfSettled.latency,
+      latency_ms: cfTotal,
       status: "error",
       ip_hash: ipHash,
       error_msg: msg,
@@ -51,18 +85,47 @@ export async function handleEdgeDemo(
     return jsonError(502, "both_upstream_failed", msg);
   }
 
-  const resp: EdgeDemoResponse = {
+  const resp = {
+    client: {
+      ip_masked: maskIp(clientIp),
+      country: cfCtx.country || "Unknown",
+      city: cfCtx.city || "Unknown",
+      lat: clientLat,
+      lon: clientLon,
+    },
+    cf_edge: {
+      colo: colo.code,
+      lat: colo.lat,
+      lon: colo.lon,
+      city: colo.city,
+    },
+    or_provider: {
+      name: orProvider.name,
+      datacenter: orProvider.datacenter,
+      lat: orProvider.lat,
+      lon: orProvider.lon,
+      note: "approx · OR Provider Routing may vary per call",
+    },
     cf: {
       text: cfSettled.ok ? cfSettled.value.text : `[CF Workers AI 调用失败：${cfSettled.error}]`,
-      latency_ms: cfSettled.latency,
       model: env.EDGE_MODEL,
-      edge_region: edgeRegion,
     },
     or: {
       text: orSettled.ok ? orSettled.value.text : `[OR 调用失败：${orSettled.error}]`,
-      latency_ms: orSettled.latency,
       model: OR_EDGE_MODEL,
-      provider: orSettled.ok ? orSettled.value.provider ?? "openrouter" : "openrouter",
+      provider: orProviderName,
+    },
+    cf_timing: {
+      total_ms: cfTotal,
+      distance_km: cfDistance,
+      rtt_estimate_ms: cfRtt,
+      inference_ms: Math.max(0, cfTotal - cfRtt),
+    },
+    or_timing: {
+      total_ms: orTotal,
+      distance_km: orDistance,
+      rtt_estimate_ms: orRtt,
+      inference_ms: Math.max(0, orTotal - orRtt),
     },
   };
 
@@ -71,7 +134,7 @@ export async function handleEdgeDemo(
     session_id: body.session_id,
     endpoint: "edge-demo",
     model: env.EDGE_MODEL,
-    latency_ms: cfSettled.latency,
+    latency_ms: cfTotal,
     status,
     tokens_out: cfSettled.ok ? estimateTokens(cfSettled.value.text) : null,
     ip_hash: ipHash,

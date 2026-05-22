@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CF AI Demo · 5 分钟产品对照</title>
-  <meta name="description" content="部署在 Cloudflare 上的可交互 demo，5 分钟看 CF AI Gateway 比 OpenRouter 多哪些治理能力" />
+  <title>OR vs CF · AI Gateway/Workers AI 对比 demo</title>
+  <meta name="description" content="OpenRouter vs Cloudflare AI Gateway 可交互对比 · Cache / Routing / 边缘 / BYOK / 计费 全维度对比" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
@@ -16,16 +16,17 @@
   <div class="topbar-inner">
     <div class="brand">
       <span class="brand-mark">CF</span>
-      <h1>AI Demo · <span class="muted">5 分钟产品对照</span></h1>
+      <h1>OR <span class="muted">vs</span> CF <span class="muted">· AI Gateway / Workers AI 对比 demo</span></h1>
     </div>
     <div class="topbar-meta">
-      <div class="savings-meter" title="本次会话累计节省（缓存命中 + BYOK 免费率）">
+      <div class="savings-meter" title="本次会话累计节省（缓存命中 + BYOK 0% 手续费）">
         本月节省 <span class="amount">$<span id="saved">0.00</span></span>
       </div>
       <div class="rate-meter">
         命中率 <span id="hit-rate">0%</span>
         · 请求 <span id="req-count">0</span>
       </div>
+      <button id="onboarding-restart" class="btn-ghost" title="重看引导">📖 指南</button>
     </div>
   </div>
 </header>
@@ -37,25 +38,25 @@
     <label for="prompt-input" class="card-label">输入 prompt，或选下面的预设场景</label>
     <textarea id="prompt-input" rows="2"
       placeholder="请勿输入真实业务敏感数据；这是公开演示环境。"></textarea>
+    <div id="prompt-warning" class="prompt-warning" hidden>⚠️ 请先输入 prompt，或点下面任一预设场景</div>
     <div class="chips">
-      <button class="chip" data-prompt="用一句话解释 OpenRouter">客服 FAQ</button>
+      <button class="chip" data-prompt="用一句话解释什么是 RAG（检索增强生成）">客服 FAQ</button>
       <button class="chip" data-prompt="帮我写一封感谢老板加薪的邮件">邮件代写</button>
       <button class="chip" data-prompt="代码补全：function fibonacci(n) {">代码</button>
-      <button class="chip" data-prompt="我们公司有 50 人，想做企业内部 RAG，预算 1 万/月，给我个方案">咨询</button>
+      <button class="chip" data-prompt="我们公司有 50 人，想做企业内部知识库，预算 1 万/月，给我个方案">咨询</button>
       <button class="chip" data-prompt="解释量子纠缠">长输出</button>
       <button class="chip" data-prompt="用 emoji 描述一个 happy 的周末">中文 emoji</button>
     </div>
-    <div class="prompt-controls">
+    <div class="prompt-controls dual-pickers">
       <div class="model-picker">
-        <label for="model-select">底层模型</label>
-        <select id="model-select" aria-describedby="preview-hint">
-          <option value="deepseek/deepseek-v4-flash:free" selected>deepseek-v4-flash:free ✓ 默认</option>
-          <option value="qwen/qwen3-30b-a3b:free">qwen3-30b-a3b:free（中文备选）</option>
-          <option value="meta-llama/llama-3.3-70b-instruct:free">llama-3.3-70b:free（英文备选）</option>
-          <option value="anthropic/claude-sonnet-4.6">Claude Sonnet 4.6 [预览模式]</option>
-          <option value="openai/gpt-5">GPT-5 [预览模式]</option>
-        </select>
-        <span id="preview-hint" class="hint" title="AIG 完整支持 Claude / GPT / Gemini 等闭源 vendor 的 BYOK + Unified Billing 接入。本演示为体现治理能力，底层使用 OR free 模型。">ⓘ</span>
+        <label for="or-model-select">OR 侧模型 <span class="muted">(OR 直连)</span></label>
+        <select id="or-model-select" aria-describedby="or-hint"></select>
+        <span id="or-hint" class="hint" title="OR 侧总是直连 openrouter.ai。付费闭源模型 demo 不真调用（未充值），仅作选项呈现，价格联动用于计费对比。">ⓘ</span>
+      </div>
+      <div class="model-picker">
+        <label for="cf-model-select">CF 侧路径+模型 <span class="muted">(AIG 4 路径)</span></label>
+        <select id="cf-model-select" aria-describedby="cf-hint"></select>
+        <span id="cf-hint" class="hint" title="CF 侧 4 种路径：Workers AI 托管（免费 neurons） · AIG·BYOK·Custom Provider · AIG·BYOK·Built-in · AIG·Built-in 未配 key 时走 mock 路径示意。">ⓘ</span>
       </div>
       <button id="submit" class="btn-primary">提交 ▶</button>
     </div>
@@ -67,7 +68,7 @@
       <span class="tab-num">①</span> Response Cache
     </button>
     <button class="tab" data-tab="byok" role="tab" aria-selected="false">
-      <span class="tab-num">②</span> BYOK 费率
+      <span class="tab-num">②</span> 计费对比
     </button>
     <button class="tab" data-tab="routing" role="tab" aria-selected="false">
       <span class="tab-num">③</span> Dynamic Routing
@@ -85,242 +86,838 @@
 
     <!-- ① Response Cache -->
     <div class="panel is-active" data-panel="cache">
-      <div class="dual-cards">
-        <div id="cf-card" class="route-card cf-card">
-          <div class="route-head">
-            <span class="route-badge cf-badge">⭐ CF AI Gateway</span>
-            <span class="route-status" data-status="idle">等待提交</span>
+
+      <!-- 控制变量叙事 banner（M7-step2：CF 列纯 CF 资产 · OR 列纯 OR 直连） -->
+      <div class="vs-banner">
+        <span class="vs-banner-pill">同一个 prompt</span>
+        <span class="vs-banner-arrow">→</span>
+        <span class="vs-banner-pill mono">两栈各跑各的模型 · <strong id="vs-banner-model">WAI Llama-70b ｜ OR DeepSeek-v4-flash</strong></span>
+        <span class="vs-banner-arrow">→</span>
+        <span class="vs-banner-pill vs-banner-pill-emph">看 AIG Response Cache 第 2 次命中</span>
+      </div>
+
+      <!-- VS 双卡（手稿 .vs-block 风格 · OR 左 teal · CF 右 orange） -->
+      <div class="vs-block">
+
+        <!-- OR 左卡 -->
+        <div id="or-card" class="vs-card vs-or">
+          <div class="vs-card-head">
+            <span class="vs-badge vs-badge-or">OpenRouter 直连</span>
+            <span class="vs-tagline">聚合层 · OR free 模型</span>
           </div>
-          <div class="progress-track"><div class="progress-bar cf-bar"></div></div>
-          <div class="metrics">
-            <div class="metric"><div class="metric-label">延迟</div><div class="metric-value mono" data-field="cf-latency">—</div></div>
-            <div class="metric"><div class="metric-label">成本</div><div class="metric-value mono" data-field="cf-cost">—</div></div>
-            <div class="metric"><div class="metric-label">缓存</div><div class="metric-value" data-field="cf-cache">—</div></div>
+          <div class="vs-spec">
+            <div class="vs-spec-row"><span class="vs-spec-k">产品</span><span class="vs-spec-v">OpenRouter（聚合 API）</span></div>
+            <div class="vs-spec-row"><span class="vs-spec-k">模型</span><span class="vs-spec-v mono" id="or-card-model">deepseek/deepseek-v4-flash:free</span></div>
+            <div class="vs-spec-row"><span class="vs-spec-k">路径</span><span class="vs-spec-v mono">openrouter.ai/api/v1/chat/completions</span></div>
+            <div class="vs-spec-row"><span class="vs-spec-k">Cache</span><span class="vs-spec-v"><span class="cap-dot cap-no"></span> 无（vendor token-level prompt cache 不算）</span></div>
           </div>
-          <div class="reply" data-field="cf-text">—</div>
+          <div class="vs-runtime">
+            <div class="route-head">
+              <span class="route-status" data-status="idle">等待提交</span>
+            </div>
+            <div class="progress-track"><div class="progress-bar or-bar"></div></div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">延迟</div><div class="metric-value mono" data-field="or-latency">—</div></div>
+              <div class="metric"><div class="metric-label">成本</div><div class="metric-value mono" data-field="or-cost">—</div></div>
+              <div class="metric"><div class="metric-label">缓存</div><div class="metric-value" data-field="or-cache">—</div></div>
+            </div>
+            <div class="reply" data-field="or-text">—</div>
+          </div>
         </div>
 
-        <div id="or-card" class="route-card or-card">
-          <div class="route-head">
-            <span class="route-badge or-badge">OpenRouter 直连</span>
-            <span class="route-status" data-status="idle">等待提交</span>
-          </div>
-          <div class="progress-track"><div class="progress-bar or-bar"></div></div>
-          <div class="metrics">
-            <div class="metric"><div class="metric-label">延迟</div><div class="metric-value mono" data-field="or-latency">—</div></div>
-            <div class="metric"><div class="metric-label">成本</div><div class="metric-value mono" data-field="or-cost">—</div></div>
-            <div class="metric"><div class="metric-label">缓存</div><div class="metric-value" data-field="or-cache">—</div></div>
-          </div>
-          <div class="reply" data-field="or-text">—</div>
+        <!-- 中间 VS 分隔 -->
+        <div class="vs-mid" aria-hidden="true">
+          <span class="vs-mid-vs">VS</span>
+          <span class="vs-mid-arrow">→</span>
         </div>
+
+        <!-- CF 右卡 -->
+        <div id="cf-card" class="vs-card vs-cf">
+          <div class="vs-card-head">
+            <span class="vs-badge vs-badge-cf">AI Gateway · Workers AI</span>
+            <span class="vs-tagline" id="cf-card-tagline">CF 全栈托管 · 带 Response Cache</span>
+          </div>
+          <div class="vs-spec">
+            <div class="vs-spec-row"><span class="vs-spec-k">产品</span><span class="vs-spec-v" id="cf-card-stack">AI Gateway → Workers AI（托管模型）</span></div>
+            <div class="vs-spec-row"><span class="vs-spec-k">模型</span><span class="vs-spec-v mono" id="cf-card-model">@cf/meta/llama-3.3-70b-instruct-fp8-fast</span></div>
+            <div class="vs-spec-row"><span class="vs-spec-k">路径</span><span class="vs-spec-v mono" id="cf-card-route">/{acc}/cf-ai-demo-main/compat/chat/completions</span></div>
+            <div class="vs-spec-row"><span class="vs-spec-k">Cache</span><span class="vs-spec-v"><span class="cap-dot cap-yes"></span> AIG Response Cache · TTL 300s</span></div>
+          </div>
+          <div class="vs-runtime">
+            <div class="route-head">
+              <span class="route-status" data-status="idle">等待提交</span>
+            </div>
+            <div class="progress-track"><div class="progress-bar cf-bar"></div></div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">延迟</div><div class="metric-value mono" data-field="cf-latency">—</div></div>
+              <div class="metric"><div class="metric-label">成本</div><div class="metric-value mono" data-field="cf-cost">—</div></div>
+              <div class="metric"><div class="metric-label">缓存</div><div class="metric-value" data-field="cf-cache">—</div></div>
+            </div>
+            <div class="reply" data-field="cf-text">—</div>
+          </div>
+        </div>
+
       </div>
 
       <p class="panel-foot">
-        提示：<strong>提交两次同样的 prompt</strong> — CF 卡第 2 次会闪绿光 ⚡ 命中缓存 / OR 卡仍正常付费调用。
+        提示：<strong>提交两次同样的 prompt</strong> — CF 卡第 2 次会闪光 ⚡ 命中缓存 / OR 卡仍正常付费调用。
+      </p>
+
+      <!-- 能力对比矩阵（手稿 .cap-dot 风格） -->
+      <div class="vs-matrix-card">
+        <div class="vs-matrix-head">
+          <h3>📐 治理能力对照 · 7 维度</h3>
+          <span class="muted">●✓ 支持 · ◐ 部分 · ●✗ 不支持 · ●— N/A</span>
+        </div>
+        <table class="vs-matrix">
+          <thead>
+            <tr>
+              <th class="vs-matrix-dim">能力</th>
+              <th class="vs-matrix-or">OpenRouter</th>
+              <th class="vs-matrix-cf">CF AI Gateway</th>
+              <th class="vs-matrix-note">客户感知</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Response Cache</td>
+              <td><span class="cap-dot cap-no"></span> 无</td>
+              <td class="win-cell"><span class="cap-dot cap-yes"></span> 整请求响应级</td>
+              <td>重复请求 0 token 消耗</td>
+            </tr>
+            <tr>
+              <td>BYOK 平台费</td>
+              <td><span class="cap-dot cap-no"></span> BYOK +5%（1M req/月后）</td>
+              <td class="win-cell"><span class="cap-dot cap-yes"></span> BYOK 0%</td>
+              <td>$10K/月 → 省 $500</td>
+            </tr>
+            <tr>
+              <td>Dynamic Routing</td>
+              <td><span class="cap-dot cap-mid"></span> provider.order 配置型</td>
+              <td class="win-cell"><span class="cap-dot cap-yes"></span> 可视化条件分流</td>
+              <td>跨产品 fallback 故事</td>
+            </tr>
+            <tr>
+              <td>跨产品 fallback</td>
+              <td><span class="cap-dot cap-no"></span> 仅 OR 内</td>
+              <td class="win-cell"><span class="cap-dot cap-yes"></span> OR → Workers AI 自有 GPU</td>
+              <td>vendor 全挂仍服务</td>
+            </tr>
+            <tr>
+              <td>边缘推理</td>
+              <td><span class="cap-dot cap-no"></span> 第三方 provider（美西）</td>
+              <td class="win-cell"><span class="cap-dot cap-yes"></span> Workers AI · 300+ 边缘</td>
+              <td>用户最近节点 ~400ms</td>
+            </tr>
+            <tr>
+              <td>Logs / Metadata</td>
+              <td><span class="cap-dot cap-mid"></span> 基本</td>
+              <td class="win-cell"><span class="cap-dot cap-yes"></span> cf-aig-metadata · Logpush · DLP</td>
+              <td>按 scenario 拆分排障</td>
+            </tr>
+            <tr>
+              <td>数据训练承诺</td>
+              <td><span class="cap-dot cap-mid"></span> 按 endpoint 区分</td>
+              <td class="win-cell"><span class="cap-dot cap-yes"></span> WAI 不训练 · UB 支持 ZDR</td>
+              <td>合规客户硬约束</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="vs-matrix-tips muted">数据来源：openrouter-handbook.html §6/§8 · cloudflare-ai-handbook.html · 抓取日 2026-05-21</p>
+      </div>
+
+    </div>
+
+    <!-- ② 计费对比 v2 · CF Workers AI 置顶 + OR/CF 同类配对 + 差额单列 -->
+    <div class="panel" data-panel="byok">
+      <div class="billing-head">
+        <label for="req-slider" class="billing-label">
+          月请求数 <strong id="req-count-label" class="mono">500,000</strong>
+          <span class="muted">req/月（假设 ~1500 tokens/req）</span>
+        </label>
+        <input id="req-slider" type="range" min="10000" max="5000000" step="10000" value="500000" />
+        <div class="billing-ticks">
+          <span>10k</span><span>100k</span><span>500k</span><span>1M</span><span>5M</span>
+        </div>
+        <div class="billing-context muted">
+          按 OR 侧模型 <strong id="billing-or-model">deepseek/deepseek-v4-flash:free</strong> ·
+          月预估 token 消费 <strong id="billing-token-cost" class="mono">$0</strong>
+        </div>
+      </div>
+
+      <div id="billing-state-banner" class="billing-state-banner billing-state-green"></div>
+
+      <!-- 突出置顶卡：CF Workers AI 托管（与 vendor 路径完全无关，直接按 neurons 计费） -->
+      <div id="billing-wai-card" class="billing-wai-card">
+        <div class="billing-wai-head">
+          <span class="billing-wai-star"></span>
+          <div>
+            <strong>CF Workers AI 托管 · 跑开源模型</strong>
+            <div class="billing-wai-sub muted">不走任何 vendor 账单 · 按 neurons 计费 · 每天 1 万次免费</div>
+          </div>
+        </div>
+        <div class="billing-wai-amount mono" id="billing-wai-total">N/A</div>
+      </div>
+
+      <h3 class="billing-section-title">OR vs CF · 同类配对对比</h3>
+      <table class="billing-compare-table">
+        <thead>
+          <tr>
+            <th class="bc-col-mode">付费模式</th>
+            <th class="bc-col-or">OpenRouter</th>
+            <th class="bc-col-cf">Cloudflare</th>
+            <th class="bc-col-diff">差额 / 你能省</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-pair="topup">
+            <td class="bc-col-mode">
+              <strong>🛒 充值代付</strong>
+              <div class="muted bc-mode-sub">钱给网关 · 网关收充值手续费</div>
+            </td>
+            <td class="bc-col-or" id="bc-or-topup">
+              <div class="bc-row"><span class="muted">信用卡 +5.5%</span> <span class="mono" id="bc-or-card">—</span></div>
+              <div class="bc-row"><span class="muted">加密币 +5.0%</span> <span class="mono" id="bc-or-crypto">—</span></div>
+            </td>
+            <td class="bc-col-cf" id="bc-cf-topup">
+              <div class="bc-row"><span class="muted">Unified Billing +5%</span> <span class="mono" id="bc-cf-ub">—</span></div>
+            </td>
+            <td class="bc-col-diff" id="bc-diff-topup">—</td>
+          </tr>
+          <tr data-pair="byok">
+            <td class="bc-col-mode">
+              <strong>🔑 BYOK 自带 key</strong>
+              <div class="muted bc-mode-sub">vendor 直接出账 · 网关只代理</div>
+            </td>
+            <td class="bc-col-or" id="bc-or-byok-cell">
+              <div class="bc-row"><span class="muted">前 1M req/月免费<br>超出 +5%</span> <span class="mono" id="bc-or-byok">—</span></div>
+            </td>
+            <td class="bc-col-cf bc-cf-win" id="bc-cf-byok-cell">
+              <div class="bc-row"><span class="muted bc-good">AIG BYOK 0%<br>全程不收</span> <span class="mono" id="bc-cf-byok">—</span></div>
+            </td>
+            <td class="bc-col-diff" id="bc-diff-byok">—</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- 独立卡：基线 · vendor 直连（不是对比项，是补充说明） -->
+      <section class="baseline-card">
+        <header class="baseline-card-head">
+          <h4>🏛 基线 · vendor 直连</h4>
+          <div class="muted">三条本质<strong>同价</strong>（vendor 直接出账，网关不抽）</div>
+        </header>
+        <div class="baseline-card-body">
+          <div class="baseline-chips">
+            <span class="baseline-chip">vendor 直连</span>
+            <span class="baseline-chip">OR BYOK · 1M req/月免费</span>
+            <span class="baseline-chip baseline-chip-star">CF AIG BYOK · 0% 全程不收</span>
+          </div>
+          <div class="baseline-amount">
+            <span class="muted">月预估</span>
+            <strong class="mono" id="bc-baseline">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <p class="panel-foot muted">
+        来源：openrouter-handbook.html §6（5 种接入路径对照）+ §B.2（4 种付费方式细分） · 抓取日 2026-05-21<br>
+        百分比：OR PAYG 信用卡 5.5% / 加密币 5%（<a href="https://openrouter.ai/pricing" target="_blank" rel="noopener">OR Pricing</a>） ·
+        OR BYOK 前 1M req/月免费、超出 5%（<a href="https://openrouter.ai/docs/guides/overview/auth/byok" target="_blank" rel="noopener">OR BYOK</a>） ·
+        CF AIG BYOK 0%（<a href="https://developers.cloudflare.com/ai-gateway/reference/pricing/" target="_blank" rel="noopener">AIG Pricing</a>） ·
+        CF Unified Billing 5%（<a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank" rel="noopener">UB 文档</a>，用户充值页实测 2026-05-18）。
       </p>
     </div>
 
-    <!-- ② BYOK 费率 -->
-    <div class="panel" data-panel="byok">
-      <div class="byok-calculator">
-        <label for="byok-slider" class="byok-label">假设你的应用每月预估 token 消费 <strong id="byok-budget" class="mono">$10,000</strong></label>
-        <input id="byok-slider" type="range" min="1000" max="1000000" step="1000" value="10000" />
-        <div class="byok-ticks">
-          <span>$1k</span><span>$10k</span><span>$100k</span><span>$1M</span>
-        </div>
-
-        <div class="byok-bars">
-          <div class="byok-row">
-            <div class="byok-row-label">Vendor 直连 <span class="muted">(基线)</span></div>
-            <div class="byok-bar-track"><div class="byok-bar baseline" style="width: 50%"></div></div>
-            <div class="byok-bar-val mono"><span id="byok-vendor">$10,000</span></div>
-          </div>
-          <div class="byok-row">
-            <div class="byok-row-label">CF AIG BYOK <span class="tag-green">0% 平台费</span></div>
-            <div class="byok-bar-track"><div class="byok-bar cf-fill" style="width: 50%"></div></div>
-            <div class="byok-bar-val mono"><span id="byok-cf">$10,000</span></div>
-          </div>
-          <div class="byok-row">
-            <div class="byok-row-label">OR PAYG <span class="tag-red">+5.5% 平台费</span></div>
-            <div class="byok-bar-track"><div class="byok-bar or-fill" style="width: 52.75%"></div></div>
-            <div class="byok-bar-val mono"><span id="byok-or">$10,550</span></div>
-          </div>
-        </div>
-
-        <div class="byok-savings">
-          按此预算切到 <strong>CF AIG BYOK</strong>，月省
-          <span id="byok-saved" class="amount-big mono">$550</span>
-          <span class="muted" id="byok-saved-yearly">≈ 一年省 $6,600</span>
-        </div>
-        <p class="panel-foot muted">
-          OR 5.5% 数据：抓取日 2026-05-20 · 来源 OpenRouter 官方账单结构页（free 模型 quota 用尽后切付费时生效）。
-        </p>
-      </div>
-    </div>
-
-    <!-- ③ Dynamic Routing -->
+    <!-- ③ Dynamic Routing v2 · 4 个真 dashboard named routes 演示 -->
     <div class="panel" data-panel="routing">
-      <div class="routing-head">
-        <div class="routing-config">
-          <div class="routing-stack">
-            <div class="routing-tier">
-              <span class="muted">Primary</span>
-              <strong>OpenRouter · <code>deepseek-v4-flash:free</code></strong>
+      <details class="aig-routes-upgrade">
+        <summary>🔍 在 CF Dashboard 看真 route 配置</summary>
+        <p class="muted">下面 4 个 route 都通过 CF REST API 自动建在 <code class="mono">cf-ai-demo-main</code> 网关下，可在 dashboard 看到完整 JSON 配置 + 版本历史 + 一键回滚：</p>
+        <p><a href="https://dash.cloudflare.com/?to=/:account/ai/ai-gateway/gateways/cf-ai-demo-main/dynamic-routes" target="_blank" rel="noopener">→ 打开 Dashboard Dynamic Routes</a></p>
+      </details>
+
+      <div class="routing-subtabs" role="tablist">
+        <button class="routing-subtab is-active" data-routetab="failover">① 故障 Fallback</button>
+        <button class="routing-subtab" data-routetab="ab">② A/B 灰度</button>
+        <button class="routing-subtab" data-routetab="conditional">③ 条件分流</button>
+        <button class="routing-subtab" data-routetab="budget">④ 限流降级</button>
+      </div>
+
+      <!-- ① failover-demo -->
+      <div class="routing-subpanel is-active" data-routesubpanel="failover">
+        <div class="route-card-v2">
+          <div class="route-card-head">
+            <strong>Route: <code class="mono">failover-demo</code></strong>
+            <span class="muted">演示能力 · 主模型出错自动切到 CF 自家 Workers AI 兜底（跨产品 fallback）</span>
+          </div>
+          <div class="rgraph">
+            <div class="rgraph-node rgraph-start">Start</div>
+            <div class="rgraph-arrow">↓</div>
+            <div class="rgraph-node rgraph-model rgraph-fail">
+              <div class="rgraph-node-type">Model · Anthropic</div>
+              <code>claude-opus-4-7</code>
+              <div class="rgraph-node-meta">timeout 5s · Anthropic key 未配 → 必失败 ✗</div>
             </div>
-            <div class="routing-arrow">↓ on 5xx / 429</div>
-            <div class="routing-tier">
-              <span class="muted">Fallback</span>
-              <strong>Workers AI · <code>llama-3.3-70b-fp8-fast</code></strong>
-              <span class="tag-violet">跨产品</span>
+            <div class="rgraph-arrow rgraph-arrow-err">↓ on error / timeout</div>
+            <div class="rgraph-node rgraph-model rgraph-ok">
+              <div class="rgraph-node-type">Model · Workers AI（CF 自家兜底）</div>
+              <code>@cf/meta/llama-3.1-70b-instruct</code>
+              <div class="rgraph-node-meta">timeout 30s · 业务无感知切换</div>
             </div>
+            <div class="rgraph-arrow">↓</div>
+            <div class="rgraph-node rgraph-end">End</div>
           </div>
         </div>
-        <div class="routing-controls">
-          <div class="app-alive">
-            <span class="dot pulse"></span>
-            应用持续运行
-          </div>
-          <button id="routing-simulate" class="btn-primary">▶ 模拟 vendor 故障</button>
+        <div class="route-controls">
+          <textarea id="rt-failover-prompt" rows="2" placeholder="prompt">用一句话解释什么是 RAG</textarea>
+          <button id="rt-failover-btn" class="btn-primary">▶ 触发 failover-demo</button>
+        </div>
+        <div id="rt-failover-result" class="route-result muted">— 还未触发 —</div>
+        <div class="route-vs-or">
+          <strong>🆚 OR 同场景能做吗？</strong>
+          <p>◐ OR 用 <code class="mono">provider.order</code> + <code class="mono">allow_fallbacks: true</code> 可做 vendor fallback，但只能在 <strong>OR 内部 provider</strong> 之间切（无法 fallback 到 CF Workers AI 这种"网关外"的 vendor），且配置塞在请求 body 里 <strong>不可视化 + 不可独立版本管理</strong>。</p>
         </div>
       </div>
 
-      <div class="routing-status-cards">
-        <div class="route-card mini cf-card">
-          <div class="route-badge cf-badge">CF AIG</div>
-          <div class="status-pill" id="cf-routing-pill" data-status="idle">就绪</div>
+      <!-- ② ab-test-demo -->
+      <div class="routing-subpanel" data-routesubpanel="ab">
+        <div class="route-card-v2">
+          <div class="route-card-head">
+            <strong>Route: <code class="mono">ab-test-demo</code></strong>
+            <span class="muted">演示能力 · A/B 灰度 · 客户端 70/30 随机决定 metadata.variant → AIG 按 metadata 路由</span>
+          </div>
+          <div class="rgraph">
+            <div class="rgraph-node rgraph-start">Start</div>
+            <div class="rgraph-arrow">↓</div>
+            <div class="rgraph-node rgraph-cond">
+              <div class="rgraph-node-type">Conditional 节点</div>
+              <code>metadata.variant == "new"</code>
+            </div>
+            <div class="rgraph-branch">
+              <div class="rgraph-branch-arm">
+                <div class="rgraph-arrow rgraph-arrow-ok">↓ true (~70%)</div>
+                <div class="rgraph-node rgraph-model">
+                  <div class="rgraph-node-type">Model · WAI</div>
+                  <code>llama-3.1-70b-instruct</code>
+                  <div class="rgraph-node-meta">新版（大模型）</div>
+                </div>
+              </div>
+              <div class="rgraph-branch-arm">
+                <div class="rgraph-arrow rgraph-arrow-alt">↓ false (~30%)</div>
+                <div class="rgraph-node rgraph-model">
+                  <div class="rgraph-node-type">Model · WAI</div>
+                  <code>llama-3.1-8b-instruct</code>
+                  <div class="rgraph-node-meta">老版（小模型）</div>
+                </div>
+              </div>
+            </div>
+            <div class="rgraph-arrow">↓</div>
+            <div class="rgraph-node rgraph-end">End</div>
+          </div>
+          <div class="route-note muted">⚠ AIG 原生 Percentage element 在本网关测试不通过，改用 Conditional + 客户端 70/30 随机数等效实现，逻辑完全等价。</div>
         </div>
-        <div class="route-card mini or-card">
-          <div class="route-badge or-badge">OpenRouter</div>
-          <div class="status-pill" id="or-routing-pill" data-status="idle">就绪</div>
+        <div class="route-controls">
+          <textarea id="rt-ab-prompt" rows="2" placeholder="prompt">介绍你自己</textarea>
+          <button id="rt-ab-btn" class="btn-primary">▶ 连续触发 10 次（看 70/30 分布）</button>
+        </div>
+        <div id="rt-ab-result" class="route-result muted">— 还未触发 —</div>
+        <div class="route-vs-or">
+          <strong>🆚 OR 同场景能做吗？</strong>
+          <p>✗ OR 完全没有"按百分比分流"的概念，只有 <code class="mono">models: [a, b, c]</code> 这种线性优先级 fallback，<strong>没有灰度 / 流量切分 / A/B 实验语义</strong>。</p>
         </div>
       </div>
+
+      <!-- ③ conditional-demo -->
+      <div class="routing-subpanel" data-routesubpanel="conditional">
+        <div class="route-card-v2">
+          <div class="route-card-head">
+            <strong>Route: <code class="mono">conditional-demo</code></strong>
+            <span class="muted">演示能力 · metadata.user_plan 条件分流（付费走旗舰 · 免费走基础）</span>
+          </div>
+          <div class="rgraph">
+            <div class="rgraph-node rgraph-start">Start</div>
+            <div class="rgraph-arrow">↓</div>
+            <div class="rgraph-node rgraph-cond">
+              <div class="rgraph-node-type">Conditional 节点</div>
+              <code>metadata.user_plan == "paid"</code>
+            </div>
+            <div class="rgraph-branch">
+              <div class="rgraph-branch-arm">
+                <div class="rgraph-arrow rgraph-arrow-ok">↓ true (paid)</div>
+                <div class="rgraph-node rgraph-model">
+                  <div class="rgraph-node-type">Model · WAI</div>
+                  <code>llama-3.1-70b-instruct</code>
+                  <div class="rgraph-node-meta">旗舰模型 · 付费用户</div>
+                </div>
+              </div>
+              <div class="rgraph-branch-arm">
+                <div class="rgraph-arrow rgraph-arrow-alt">↓ false (free)</div>
+                <div class="rgraph-node rgraph-model">
+                  <div class="rgraph-node-type">Model · WAI</div>
+                  <code>llama-3.1-8b-instruct</code>
+                  <div class="rgraph-node-meta">基础模型 · 免费用户</div>
+                </div>
+              </div>
+            </div>
+            <div class="rgraph-arrow">↓</div>
+            <div class="rgraph-node rgraph-end">End</div>
+          </div>
+        </div>
+        <div class="route-controls">
+          <textarea id="rt-cond-prompt" rows="2" placeholder="prompt">用一句话解释什么是 RAG</textarea>
+          <div class="route-radio">
+            <label><input type="radio" name="rt-cond-plan" value="paid" checked> 付费用户 (paid)</label>
+            <label><input type="radio" name="rt-cond-plan" value="free"> 免费用户 (free)</label>
+          </div>
+          <button id="rt-cond-btn" class="btn-primary">▶ 触发 conditional-demo</button>
+        </div>
+        <div id="rt-cond-result" class="route-result muted">— 还未触发 —</div>
+        <div class="route-vs-or">
+          <strong>🆚 OR 同场景能做吗？</strong>
+          <p>✗ OR 不支持基于自定义 metadata 的条件路由，只能在客户端代码里 <code class="mono">if/else</code> 选不同 <code class="mono">model</code> 字段送给 OR · <strong>路由逻辑只能塞代码不能塞 dashboard</strong>。</p>
+        </div>
+      </div>
+
+      <!-- ④ budget-demo (rate-count) -->
+      <div class="routing-subpanel" data-routesubpanel="budget">
+        <div class="route-card-v2">
+          <div class="route-card-head">
+            <strong>Route: <code class="mono">budget-demo</code></strong>
+            <span class="muted">演示能力 · Rate Limit 超额自动降级到便宜模型</span>
+          </div>
+          <div class="rgraph">
+            <div class="rgraph-node rgraph-start">Start</div>
+            <div class="rgraph-arrow">↓</div>
+            <div class="rgraph-node rgraph-rate">
+              <div class="rgraph-node-type">Rate Limit 节点</div>
+              <code>key=metadata.demo_session · limit=3 · window=60s</code>
+            </div>
+            <div class="rgraph-branch">
+              <div class="rgraph-branch-arm">
+                <div class="rgraph-arrow rgraph-arrow-ok">↓ success（前 3 次）</div>
+                <div class="rgraph-node rgraph-model">
+                  <div class="rgraph-node-type">Model · WAI</div>
+                  <code>llama-3.1-70b-instruct</code>
+                  <div class="rgraph-node-meta">主模型 · 在预算/配额内</div>
+                </div>
+              </div>
+              <div class="rgraph-branch-arm">
+                <div class="rgraph-arrow rgraph-arrow-alt">↓ fallback（第 4 次起）</div>
+                <div class="rgraph-node rgraph-model">
+                  <div class="rgraph-node-type">Model · WAI</div>
+                  <code>llama-3.1-8b-instruct</code>
+                  <div class="rgraph-node-meta">降级模型 · 超额自动切</div>
+                </div>
+              </div>
+            </div>
+            <div class="rgraph-arrow">↓</div>
+            <div class="rgraph-node rgraph-end">End</div>
+          </div>
+          <div class="route-note muted">📌 用 Rate Limit count 演示（Budget cost 需要 vendor 官方价目，WAI 不入 AIG 计价引擎，count 在 demo 场景等价）。同一 element 类型支持 <code>cost</code> / <code>count</code> 两种 limitType。</div>
+        </div>
+        <div class="route-controls">
+          <textarea id="rt-bud-prompt" rows="2" placeholder="prompt">介绍你自己</textarea>
+          <button id="rt-bud-btn" class="btn-primary">▶ 连续触发 6 次（同 budget_session · 4-6 次应降级）</button>
+        </div>
+        <div id="rt-bud-result" class="route-result muted">— 还未触发 —</div>
+        <div class="route-vs-or">
+          <strong>🆚 OR 同场景能做吗？</strong>
+          <p>✗ OR 没有原生"按 cost / count 超限自动降级到便宜模型"的治理。要做只能在客户端自己写中间件统计累积成本然后改 <code class="mono">model</code> 字段 — <strong>把治理放在业务代码里而非配置层</strong>。</p>
+        </div>
+      </div>
+
     </div>
 
-    <!-- ④ 边缘推理 -->
+    <!-- ④ 边缘推理 · M9 地图可视化 -->
     <div class="panel" data-panel="edge">
       <p class="edge-hint">
-        点提交 → 两路同时跑同一 prompt：Workers AI 边缘 vs OR 第三方 provider，看延迟差。
-        <span id="edge-region" class="muted">边缘节点：—</span>
+        点提交 → 两路同时跑 <strong>同一个 Llama-3.3-70B 模型</strong>：CF Workers AI 边缘 vs OR 第三方 provider。
+        本 tab 固化两边模型，与 Cache tab 下拉无关。
       </p>
-      <div class="dual-cards">
-        <div class="route-card cf-card">
-          <div class="route-head">
-            <span class="route-badge cf-badge">CF Workers AI · 边缘</span>
-            <span class="route-status" data-status="idle">等待提交</span>
+
+      <!-- 世界地图 + 飞线 + 浮卡 -->
+      <div class="edge-map-wrap">
+        <div class="edge-map-stage">
+          <svg id="edge-map-svg" viewBox="0 0 700 360" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+            <!-- 海洋底色 -->
+            <rect width="700" height="360" fill="#fafafa"/>
+            <!-- 真实陆地（d3-geo + world-atlas Natural Earth · 由 JS 动态填充） -->
+            <g id="edge-map-land" fill="#e5e7eb" stroke="#cbd5e1" stroke-width="0.4"></g>
+            <!-- CF 330+ 节点装饰小点（淡橙色散布） -->
+            <g id="edge-map-colos-bg"></g>
+            <!-- 飞线层（动态生成） -->
+            <g id="edge-map-flights"></g>
+            <!-- 节点标记层（动态生成） -->
+            <g id="edge-map-nodes"></g>
+            <!-- loading 占位 -->
+            <text id="edge-map-loading" x="350" y="180" text-anchor="middle" font-size="12" fill="#9ca3af">⏳ 加载世界地图…</text>
+          </svg>
+
+          <!-- 右上 metadata 浮卡 -->
+          <div id="edge-map-meta" class="edge-meta-card edge-meta-empty">
+            <div class="edge-meta-empty-msg">提交后这里显示地理元数据 →</div>
           </div>
-          <div class="progress-track"><div class="progress-bar cf-bar" id="edge-cf-bar"></div></div>
-          <div class="metrics">
-            <div class="metric"><div class="metric-label">延迟</div><div class="metric-value mono" id="edge-cf-latency">—</div></div>
-            <div class="metric"><div class="metric-label">模型</div><div class="metric-value model-id" id="edge-cf-model">llama-3.3-70b-fp8-fast</div></div>
-            <div class="metric"><div class="metric-label">节点</div><div class="metric-value mono" id="edge-cf-region">—</div></div>
-          </div>
-          <div class="reply" id="edge-cf-text">—</div>
         </div>
+      </div>
+
+      <button id="edge-submit-btn" class="btn-primary edge-submit-btn">▶ 提交 · 跑两路对照</button>
+
+      <!-- 双卡 + 三段延迟拆解 -->
+      <div class="dual-cards edge-cards">
         <div class="route-card or-card">
           <div class="route-head">
-            <span class="route-badge or-badge">OpenRouter · 第三方 provider</span>
+            <span class="route-badge or-badge">OpenRouter · 转发到 provider</span>
             <span class="route-status" data-status="idle">等待提交</span>
           </div>
-          <div class="progress-track"><div class="progress-bar or-bar" id="edge-or-bar"></div></div>
-          <div class="metrics">
-            <div class="metric"><div class="metric-label">延迟</div><div class="metric-value mono" id="edge-or-latency">—</div></div>
-            <div class="metric"><div class="metric-label">模型</div><div class="metric-value model-id" id="edge-or-model">llama-3.3-70b-instruct</div></div>
-            <div class="metric"><div class="metric-label">Provider</div><div class="metric-value mono" id="edge-or-provider">—</div></div>
+          <div class="edge-card-meta">
+            <span>📦 model</span><code class="mono" id="edge-or-model">meta-llama/llama-3.3-70b-instruct</code>
+            <span>🏢 provider</span><code class="mono" id="edge-or-provider">—</code>
+          </div>
+          <div class="edge-timing">
+            <div class="edge-timing-row"><span>路径距离</span><strong class="mono" id="edge-or-distance">—</strong></div>
+            <div class="edge-timing-row"><span>网络 RTT (估算)</span>
+              <div class="edge-timing-bar-wrap"><div class="edge-timing-bar edge-bar-rtt or-bar" id="edge-or-rtt-bar"></div></div>
+              <strong class="mono" id="edge-or-rtt">—</strong>
+            </div>
+            <div class="edge-timing-row"><span>模型推理</span>
+              <div class="edge-timing-bar-wrap"><div class="edge-timing-bar edge-bar-inf or-bar" id="edge-or-inf-bar"></div></div>
+              <strong class="mono" id="edge-or-inf">—</strong>
+            </div>
+            <div class="edge-timing-row edge-timing-total"><span>总延迟</span><strong class="mono" id="edge-or-latency">—</strong></div>
           </div>
           <div class="reply" id="edge-or-text">—</div>
         </div>
+
+        <div class="route-card cf-card">
+          <div class="route-head">
+            <span class="route-badge cf-badge">CF Workers AI · 边缘 GPU 直跑</span>
+            <span class="route-status" data-status="idle">等待提交</span>
+          </div>
+          <div class="edge-card-meta">
+            <span>📦 model</span><code class="mono" id="edge-cf-model">@cf/meta/llama-3.3-70b-instruct-fp8-fast</code>
+            <span>🌐 colo</span><code class="mono" id="edge-cf-region">—</code>
+          </div>
+          <div class="edge-timing">
+            <div class="edge-timing-row"><span>路径距离</span><strong class="mono" id="edge-cf-distance">—</strong></div>
+            <div class="edge-timing-row"><span>网络 RTT (估算)</span>
+              <div class="edge-timing-bar-wrap"><div class="edge-timing-bar edge-bar-rtt cf-bar" id="edge-cf-rtt-bar"></div></div>
+              <strong class="mono" id="edge-cf-rtt">—</strong>
+            </div>
+            <div class="edge-timing-row"><span>模型推理</span>
+              <div class="edge-timing-bar-wrap"><div class="edge-timing-bar edge-bar-inf cf-bar" id="edge-cf-inf-bar"></div></div>
+              <strong class="mono" id="edge-cf-inf">—</strong>
+            </div>
+            <div class="edge-timing-row edge-timing-total"><span>总延迟</span><strong class="mono" id="edge-cf-latency">—</strong></div>
+          </div>
+          <div class="reply" id="edge-cf-text">—</div>
+        </div>
       </div>
+
+      <div class="edge-honest muted">
+        ⚠ 本 demo Worker 本身跑在 CF 边缘，所以测得的网络 RTT 差异被压扁。
+        <strong>真实场景</strong>下（终端用户从手机/浏览器发起），CF 边缘的距离优势可放大 <strong>3-5 倍</strong>。
+      </div>
+
       <div id="edge-winner" class="edge-winner muted">提交一次看延迟对比 →</div>
+
+      <!-- 底部双图卡：CF GPU 服务器 vs OR schematic -->
+      <div class="edge-tech-cards">
+        <div class="edge-tech-card edge-tech-cf">
+          <div class="edge-tech-illu">
+            <svg viewBox="0 0 280 160" xmlns="http://www.w3.org/2000/svg">
+              <!-- 服务器机架 -->
+              <rect x="20" y="20" width="240" height="120" rx="6" fill="#0f172a"/>
+              <!-- 顶部品牌 -->
+              <rect x="30" y="28" width="60" height="6" rx="2" fill="#fbbf24"/>
+              <text x="100" y="34" font-size="8" fill="#fbbf24" font-family="ui-monospace,monospace">CLOUDFLARE · WORKERS AI</text>
+              <!-- GPU 单元 × 4 -->
+              <g>
+                <rect x="35" y="44" width="210" height="20" rx="3" fill="#1e293b" stroke="#334155"/>
+                <circle cx="45" cy="54" r="3" fill="#22c55e"/><text x="55" y="58" font-size="8" fill="#94a3b8" font-family="ui-monospace,monospace">GPU 0 · H100 · 80GB</text><text x="225" y="58" font-size="7" fill="#22c55e">●ON</text>
+                <rect x="35" y="68" width="210" height="20" rx="3" fill="#1e293b" stroke="#334155"/>
+                <circle cx="45" cy="78" r="3" fill="#22c55e"/><text x="55" y="82" font-size="8" fill="#94a3b8" font-family="ui-monospace,monospace">GPU 1 · H100 · 80GB</text><text x="225" y="82" font-size="7" fill="#22c55e">●ON</text>
+                <rect x="35" y="92" width="210" height="20" rx="3" fill="#1e293b" stroke="#334155"/>
+                <circle cx="45" cy="102" r="3" fill="#22c55e"/><text x="55" y="106" font-size="8" fill="#94a3b8" font-family="ui-monospace,monospace">GPU 2 · L40S · 48GB</text><text x="225" y="106" font-size="7" fill="#22c55e">●ON</text>
+                <rect x="35" y="116" width="210" height="20" rx="3" fill="#1e293b" stroke="#334155"/>
+                <circle cx="45" cy="126" r="3" fill="#fbbf24"/><text x="55" y="130" font-size="8" fill="#94a3b8" font-family="ui-monospace,monospace">GPU 3 · L40S · 48GB</text><text x="225" y="130" font-size="7" fill="#fbbf24">●LOAD</text>
+              </g>
+            </svg>
+          </div>
+          <h4>⚡ Workers AI · 边缘 GPU 直跑</h4>
+          <ul>
+            <li><strong>NVIDIA H100 / L40S</strong> GPU 集群</li>
+            <li>分布在 <strong>330+ 城市</strong> 的 CF 边缘机房</li>
+            <li>Llama 3.3 70B 跑在这些 GPU 上 · fp8 量化加速</li>
+          </ul>
+          <p class="edge-tech-tag">你的请求落地 = 模型运行同一台 GPU · 网络只走 1 跳</p>
+        </div>
+
+        <div class="edge-tech-card edge-tech-or">
+          <div class="edge-tech-illu">
+            <svg viewBox="0 0 280 160" xmlns="http://www.w3.org/2000/svg">
+              <!-- 三方块 + 箭头 schematic -->
+              <g>
+                <!-- 你 -->
+                <rect x="14" y="60" width="56" height="40" rx="5" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+                <text x="42" y="78" text-anchor="middle" font-size="10" fill="#1f2937">📱</text>
+                <text x="42" y="93" text-anchor="middle" font-size="9" fill="#1f2937">你</text>
+                <!-- 箭头 1 -->
+                <line x1="74" y1="80" x2="108" y2="80" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="3,2"/>
+                <polygon points="108,80 102,77 102,83" fill="#9ca3af"/>
+                <!-- OR HQ -->
+                <rect x="110" y="50" width="60" height="60" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+                <text x="140" y="68" text-anchor="middle" font-size="10" fill="#92400e">🛂</text>
+                <text x="140" y="83" text-anchor="middle" font-size="9" fill="#92400e">OpenRouter</text>
+                <text x="140" y="95" text-anchor="middle" font-size="7" fill="#92400e">(API 路由)</text>
+                <text x="140" y="106" text-anchor="middle" font-size="6" fill="#92400e">无 GPU</text>
+                <!-- 箭头 2 -->
+                <line x1="174" y1="80" x2="208" y2="80" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="3,2"/>
+                <polygon points="208,80 202,77 202,83" fill="#dc2626"/>
+                <text x="190" y="73" text-anchor="middle" font-size="6" fill="#dc2626">远程</text>
+                <text x="190" y="93" text-anchor="middle" font-size="6" fill="#dc2626">2 跳</text>
+                <!-- Provider 数据中心 -->
+                <rect x="210" y="40" width="60" height="80" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+                <text x="240" y="60" text-anchor="middle" font-size="10" fill="#991b1b">🏢</text>
+                <text x="240" y="75" text-anchor="middle" font-size="8" fill="#991b1b">Provider DC</text>
+                <text x="240" y="87" text-anchor="middle" font-size="6" fill="#991b1b">Novita / Together</text>
+                <text x="240" y="97" text-anchor="middle" font-size="6" fill="#991b1b">Fireworks / Groq</text>
+                <text x="240" y="111" text-anchor="middle" font-size="7" fill="#991b1b">⚙ 真 GPU 在这</text>
+              </g>
+            </svg>
+          </div>
+          <h4>📡 OpenRouter · 转发到 Provider</h4>
+          <ul>
+            <li>OpenRouter <strong>自己没有 GPU</strong></li>
+            <li>请求转发到 <strong>Novita / Together / Fireworks / Crucible</strong> 等 provider 数据中心</li>
+            <li>模型在那些 provider 自己的服务器上跑</li>
+          </ul>
+          <p class="edge-tech-tag edge-tech-tag-or">你的请求 = 网络中转 2 跳到模型 · 距离 + 抢占式排队</p>
+        </div>
+      </div>
     </div>
 
     <!-- ⑤ 观测 -->
     <div class="panel" data-panel="observe">
-      <div class="observe-head">
-        <p class="observe-foot muted">
-          最近 24 小时 demo_sessions 实时数据 · 由 D1 SQL 聚合
-        </p>
-        <button id="observe-refresh" class="btn-ghost">↻ 刷新</button>
-      </div>
-
-      <!-- 数字仪表 4 联 -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">总请求数</div>
-          <div class="kpi-value mono" id="kpi-total">—</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">缓存命中率</div>
-          <div class="kpi-value mono" id="kpi-cache-rate">—</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">错误率</div>
-          <div class="kpi-value mono" id="kpi-error-rate">—</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">平均延迟</div>
-          <div class="kpi-value mono" id="kpi-avg-latency">—</div>
+      <!-- 3 接入路径示意图（→ 客户自己系统）-->
+      <div class="obs-pipeline">
+        <h3>🔌 三条路径把观测数据接入您自己的平台</h3>
+        <div class="obs-pipeline-flow">
+          <div class="obs-pipeline-src">
+            <div class="obs-node obs-node-cf">
+              <strong>CF AI Gateway</strong>
+              <div class="muted">cf-ai-demo-main</div>
+            </div>
+          </div>
+          <div class="obs-pipeline-arrows">
+            <div class="obs-arrow">→ OpenTelemetry · 实时 trace span</div>
+            <div class="obs-arrow">→ Workers Logpush · 加密原始日志</div>
+            <div class="obs-arrow">→ GraphQL Analytics API · 聚合指标</div>
+          </div>
+          <div class="obs-pipeline-dst">
+            <div class="obs-node obs-node-user">
+              <strong>您的体系</strong>
+              <div class="muted">Honeycomb · Langfuse<br>Grafana · SIEM<br>R2 / S3 · 自建 Dashboard</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 空态 placeholder -->
-      <div id="observe-empty" class="observe-empty" hidden>
-        <h3>📊 demo 数据正在累积</h3>
-        <p class="muted">先去其他 tab 玩几次（提交 Cache 演示 / 触发 Dynamic Routing / 边缘推理），然后回来看真实数据。</p>
-      </div>
+      <!-- 3 接入路径详细 -->
+      <details class="obs-path">
+        <summary><strong>① OpenTelemetry 集成</strong> · 实时 Trace → 您的 APM 平台 <span class="obs-path-tag">配置示意 · 不演示</span></summary>
+        <div class="obs-path-body">
+          <p class="obs-path-best"><strong>最适合：</strong>将 AI 请求的 trace 与现有应用链路关联，接入 Honeycomb、Langfuse、Braintrust 等 OTEL 兼容后端。</p>
 
-      <!-- 数据态：图表网格 -->
-      <div id="observe-charts" class="observe-grid">
-        <div class="observe-card">
-          <div class="observe-card-head">
-            <h3>请求时序 · 按小时分桶</h3>
-            <span class="observe-tag">D1 实时</span>
+          <!-- 模拟 dashboard 配置 UI -->
+          <div class="obs-mockup">
+            <div class="obs-mockup-head">
+              <span class="obs-mockup-dot"></span><span class="obs-mockup-dot"></span><span class="obs-mockup-dot"></span>
+              <span class="obs-mockup-title">CF Dashboard · AI Gateway · cf-ai-demo-main · Settings → OTEL Exporter</span>
+            </div>
+            <div class="obs-mockup-body">
+              <div class="obs-form-row">
+                <label>Exporter URL <span class="obs-form-req">*</span></label>
+                <input type="text" value="https://api.honeycomb.io/v1/traces" readonly>
+              </div>
+              <div class="obs-form-row">
+                <label>Authorization Header <span class="muted">(Secret 引用)</span></label>
+                <input type="text" value="Bearer ${secrets.HONEYCOMB_API_KEY}" readonly>
+              </div>
+              <div class="obs-form-row">
+                <label>Custom Headers <span class="muted">(optional)</span></label>
+                <input type="text" value="X-Honeycomb-Dataset: ai-gateway-prod" readonly>
+              </div>
+              <div class="obs-form-row">
+                <label>Format</label>
+                <select disabled><option>OTLP / JSON</option></select>
+              </div>
+              <div class="obs-form-actions">
+                <button class="obs-mockup-btn" disabled>Save</button>
+                <span class="muted obs-form-hint">保存后所有经 gateway 的请求自动导出 trace span</span>
+              </div>
+            </div>
           </div>
-          <div class="chart-box"><canvas id="observe-chart-timeline"></canvas></div>
-        </div>
-        <div class="observe-card">
-          <div class="observe-card-head">
-            <h3>延迟散点 · 最近 100 条</h3>
-            <span class="observe-tag">D1 实时</span>
-          </div>
-          <div class="chart-box"><canvas id="observe-chart-scatter"></canvas></div>
-        </div>
-        <div class="observe-card">
-          <div class="observe-card-head">
-            <h3>按 endpoint 拆分</h3>
-            <span class="observe-tag">D1 实时</span>
-          </div>
-          <div class="chart-box"><canvas id="observe-chart-endpoint"></canvas></div>
-        </div>
-        <div class="observe-card">
-          <div class="observe-card-head">
-            <h3>按 model 拆分</h3>
-            <span class="observe-tag">D1 实时</span>
-          </div>
-          <div class="chart-box"><canvas id="observe-chart-model"></canvas></div>
-        </div>
-      </div>
 
-      <!-- 不训练承诺一直在底部 -->
-      <div class="observe-policy">
-        <h3>🛡️ 不训练承诺</h3>
-        <blockquote>
-          Cloudflare does not use your Customer Content to (1) train any AI models made available on Workers AI or (2) improve any Cloudflare or third-party services, and would not do so unless we received your explicit consent.
-        </blockquote>
-        <p class="muted">— Cloudflare 官方政策（<a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener"><code>developers.cloudflare.com/workers-ai/platform/data-usage/</code></a>）</p>
-      </div>
+          <strong>操作步骤：</strong>
+          <ol class="obs-steps">
+            <li>Cloudflare Dashboard → 您的 AI Gateway → <strong>Settings</strong></li>
+            <li>添加 <strong>OTEL Exporter</strong>，填：
+              <ul>
+                <li><code class="mono">URL</code>：您的 OTEL Collector 端点（必须支持 OTLP/JSON 格式）</li>
+                <li><code class="mono">Authorization</code>（可选）：引用一个 Secret 作鉴权 header</li>
+                <li><code class="mono">Headers</code>（可选）：额外自定义 header</li>
+              </ul>
+            </li>
+            <li>保存后，所有经过 Gateway 的请求会自动导出 trace span</li>
+          </ol>
+          <p>导出的 Span 属性遵循 <em>Semantic Conventions for Gen AI</em>，包含：model / provider · token 用量 (input/output) · prompt 和 completion 内容 · 成本估算 · custom metadata。</p>
+          <strong>链路关联：</strong>请求里加两个 header 即可挂到已有 trace 下：
+          <pre class="obs-curl">curl https://gateway.ai.cloudflare.com/v1/{account_id}/{gateway_id}/openai/chat/completions \
+  --header 'cf-aig-otel-trace-id: a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6' \
+  --header 'cf-aig-otel-parent-span-id: a1b2c3d4e5f6g7h8' \
+  ...</pre>
+          <p class="muted">⚠️ 限制：仅支持 OTLP/JSON，不支持 OTLP protobuf —— Datadog 等 protobuf-only 后端暂不兼容。</p>
+        </div>
+      </details>
+
+      <details class="obs-path">
+        <summary><strong>② Workers Logpush</strong> · 加密日志 → 对象存储 → SIEM <span class="obs-path-tag">配置示意 · 不演示</span></summary>
+        <div class="obs-path-body">
+          <p class="obs-path-best"><strong>最适合：</strong>把完整日志（prompt / response / metadata）推到 S3 / R2，再接 SIEM 做审计 & 深度分析。</p>
+
+          <!-- 模拟 dashboard 配置 UI -->
+          <div class="obs-mockup">
+            <div class="obs-mockup-head">
+              <span class="obs-mockup-dot"></span><span class="obs-mockup-dot"></span><span class="obs-mockup-dot"></span>
+              <span class="obs-mockup-title">CF Dashboard · AI Gateway · Settings → Logpush Job</span>
+            </div>
+            <div class="obs-mockup-body">
+              <div class="obs-form-row">
+                <label>Job Name</label>
+                <input type="text" value="ai-gw-logs-to-r2" readonly>
+              </div>
+              <div class="obs-form-row">
+                <label>Destination</label>
+                <select disabled>
+                  <option>R2 Bucket · ai-gw-logs / prod/</option>
+                </select>
+              </div>
+              <div class="obs-form-row">
+                <label>Public Key (RSA 4096) <span class="muted">用于加密 payload</span></label>
+                <textarea readonly rows="2">-----BEGIN PUBLIC KEY-----
+MIICIjANBgkqhkiG9w0BAQEFA…（自行 openssl 生成）
+-----END PUBLIC KEY-----</textarea>
+              </div>
+              <div class="obs-form-row">
+                <label>Fields</label>
+                <input type="text" value="Metadata, RequestBody, ResponseBody, Cost, Latency" readonly>
+              </div>
+              <div class="obs-form-actions">
+                <button class="obs-mockup-btn" disabled>Create Job</button>
+                <span class="muted obs-form-hint">混合加密（AES-256-GCM + RSA）· 分钟级推送 · 私钥本地解密</span>
+              </div>
+            </div>
+          </div>
+
+          <strong>操作步骤：</strong>
+          <ol class="obs-steps">
+            <li>本地生成 RSA 4096 密钥对：
+              <pre class="obs-curl">openssl genpkey -algorithm RSA -out private_key.pem -pkeyopt rsa_keygen_bits:4096
+openssl rsa -pubout -in private_key.pem -out public_key.pem</pre>
+            </li>
+            <li>Dashboard → AI Gateway Settings → 上传 <code class="mono">public_key.pem</code></li>
+            <li>参照 <a href="https://developers.cloudflare.com/logs/get-started/" target="_blank" rel="noopener">Logpush 文档</a> 创建推送任务，指定目标存储（R2 / S3 等）</li>
+            <li>接收加密日志（混合加密：AES-256-GCM 加密数据 + RSA 加密 AES 密钥）</li>
+            <li>用私钥解密（Node.js 脚本或 OpenSSL）→ 拿到 Metadata / RequestBody / ResponseBody → 接 SIEM</li>
+          </ol>
+          <p class="muted">前提：开启 Gateway 日志 · Workers Paid 计划 · 每个 gateway 上限 1000 万条日志 + 4 个 Logpush job。</p>
+        </div>
+      </details>
+
+      <details class="obs-path" open>
+        <summary><strong>③ GraphQL Analytics API</strong> · 聚合指标 → 自定义仪表盘 <span class="obs-path-tag obs-path-tag-live">🟢 可现场真打 ← 看这个</span></summary>
+        <div class="obs-path-body">
+          <p class="obs-path-best"><strong>最适合：</strong>Grafana / 自建 Dashboard 上构建自定义监控视图，查询请求量、token 消耗、错误率、成本聚合。</p>
+
+          <!-- 真打 demo 区 -->
+          <div class="obs-live-demo">
+            <div class="obs-live-head">
+              <strong>▶ 现场真打 demo</strong>
+              <span class="muted">点按钮 → 本 Worker 真去 CF GraphQL Analytics API 拉 <code class="mono">cf-ai-demo-main</code> 过去 24h 的真实流量统计 → 返回结果直接显示在下方</span>
+            </div>
+            <button id="obs-graphql-btn" class="btn-primary">▶ 真打 GraphQL · 查 cf-ai-demo-main 过去 24h</button>
+            <div id="obs-graphql-result" class="obs-live-result muted">— 还未触发 —</div>
+            <div id="obs-graphql-pie-wrap" class="obs-pie-wrap" hidden>
+              <h4>🍩 按 model 拆分 · 真实流量分布</h4>
+              <div class="obs-pie-canvas-box"><canvas id="obs-graphql-pie"></canvas></div>
+              <div id="obs-graphql-pie-legend" class="obs-pie-legend"></div>
+            </div>
+          </div>
+
+          <strong>操作步骤：</strong>
+          <ol class="obs-steps">
+            <li>创建一个 API Token，赋 <code class="mono">Account Analytics: Read</code> 权限</li>
+            <li>用 GraphQL 查询 <code class="mono">aiGatewayRequestsAdaptiveGroups</code> 数据集：
+              <pre class="obs-curl">curl https://api.cloudflare.com/client/v4/graphql \
+  --header 'Authorization: Bearer YOUR_TOKEN' \
+  --header 'Content-Type: application/json' \
+  --data '{ "query": "query { viewer { accounts(filter: { accountTag: \"YOUR_ACCOUNT_ID\" }) {
+    requests: aiGatewayRequestsAdaptiveGroups(
+      limit: 10000,
+      filter: { datetimeHour_geq: \"2026-05-21T00:00:00Z\", datetimeHour_leq: \"2026-05-22T00:00:00Z\" },
+      orderBy: [datetimeHour_ASC]
+    ) { count dimensions { model provider gateway datetimeHour } }
+  } } }" }'</pre>
+            </li>
+            <li>返回数据接入您的可视化工具（Grafana + GraphQL 插件、自建前端等）</li>
+          </ol>
+          <p class="muted">可查询维度：<code class="mono">model</code> / <code class="mono">provider</code> / <code class="mono">gateway</code> / <code class="mono">datetimeMinute/Hour/date</code> ——可按 provider 分组对比成本、按 model 统计 token 消耗。</p>
+        </div>
+      </details>
+
+      <!-- 3 路径对比 -->
+      <h3 class="obs-section-title">三条路径对比</h3>
+      <table class="obs-paths-table">
+        <thead>
+          <tr><th></th><th>OpenTelemetry</th><th>Logpush</th><th>GraphQL API</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>数据类型</td><td>实时 trace span</td><td>加密原始日志</td><td>聚合指标</td></tr>
+          <tr><td>粒度</td><td>每条请求</td><td>每条请求</td><td>按时间 / 维度聚合</td></tr>
+          <tr><td>延迟</td><td>近实时</td><td>分钟级</td><td>分钟级</td></tr>
+          <tr><td>接入目标</td><td>APM (Honeycomb / Langfuse 等)</td><td>SIEM / 对象存储</td><td>自定义 Dashboard / Grafana</td></tr>
+          <tr><td>费用要求</td><td>Workers Paid</td><td>Workers Paid</td><td>免费（API 调用）</td></tr>
+          <tr><td>格式限制</td><td>仅 OTLP/JSON</td><td>加密 JSON + 自行解密</td><td>GraphQL JSON</td></tr>
+        </tbody>
+      </table>
+      <p class="obs-conclusion muted">
+        三条路径<strong>可组合使用</strong> —— OTEL 做实时链路追踪，Logpush 做合规审计，GraphQL 做运营大盘，覆盖从实时到历史、从明细到聚合的完整可观测需求。
+      </p>
+
+      <!-- 本 demo 实时数据小卡（保留 KPI + 时序图作为"举例展示"，缩小篇幅）-->
+      <details class="obs-demo-data">
+        <summary><strong>📈 本 demo 实时数据</strong>（D1 24h 聚合 · 仅作展示）<button id="observe-refresh" class="btn-ghost">↻ 刷新</button></summary>
+        <div class="obs-demo-body">
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">总请求数</div><div class="kpi-value mono" id="kpi-total">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">缓存命中率</div><div class="kpi-value mono" id="kpi-cache-rate">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">错误率</div><div class="kpi-value mono" id="kpi-error-rate">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">平均延迟</div><div class="kpi-value mono" id="kpi-avg-latency">—</div></div>
+          </div>
+          <div id="observe-empty" class="observe-empty" hidden>
+            <p class="muted">demo 数据正在累积 — 先去前面 tab 玩几次再回来看真实数据。</p>
+          </div>
+          <div id="observe-charts" class="observe-grid">
+            <div class="observe-card"><div class="observe-card-head"><h3>请求时序</h3></div><div class="chart-box"><canvas id="observe-chart-timeline"></canvas></div></div>
+            <div class="observe-card"><div class="observe-card-head"><h3>延迟散点</h3></div><div class="chart-box"><canvas id="observe-chart-scatter"></canvas></div></div>
+            <div class="observe-card"><div class="observe-card-head"><h3>按 endpoint</h3></div><div class="chart-box"><canvas id="observe-chart-endpoint"></canvas></div></div>
+            <div class="observe-card"><div class="observe-card-head"><h3>按 model</h3></div><div class="chart-box"><canvas id="observe-chart-model"></canvas></div></div>
+          </div>
+          <p class="muted obs-demo-note">⚠ 这里只是用 D1 自建一个微型仪表盘举例 · 上面三条路径才是企业级正解。</p>
+        </div>
+      </details>
     </div>
 
-  </section>
-
-  <!-- ─── 散点图（持久显示，跨 tab 累积所有请求） ─── -->
-  <section class="card scatter-card">
-    <div class="scatter-head">
-      <h3>累计延迟散点</h3>
-      <span class="muted">每次请求一个点 · CF 集中在左下 / OR 散在右上 · 跑 10+ 次看趋势</span>
-    </div>
-    <div class="chart-box scatter-chart-box">
-      <canvas id="scatter-chart"></canvas>
-    </div>
   </section>
 
   <!-- ─── console log ─── -->
@@ -332,107 +929,193 @@
     <div id="console-log" class="console-log mono" aria-live="polite"></div>
   </section>
 
-  <!-- ─── 代码对比折叠面板 ─── -->
-  <section class="card code-compare-card">
-    <details>
-      <summary>
-        <span class="summary-title">📐 代码对比 · CF 全栈整合 vs OR HTTP fetch</span>
-        <span class="summary-hint muted">展开 / 收起</span>
-      </summary>
-      <div class="code-compare-grid">
-        <div class="code-side cf-side">
-          <div class="code-head">
-            <strong>CF Workers binding</strong>
-            <span class="tag-green">3 行</span>
-          </div>
-<pre class="code-block mono">const resp = await env.AI.run(
-  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-  { prompt }
-)</pre>
-        </div>
-        <div class="code-side or-side">
-          <div class="code-head">
-            <strong>OpenRouter HTTP fetch</strong>
-            <span class="tag-red">8 行</span>
-          </div>
-<pre class="code-block mono">const resp = await fetch(
-  "https://openrouter.ai/api/v1/chat/completions",
-  {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages, max_tokens })
-  }
-)
-const data = await resp.json()</pre>
-        </div>
-      </div>
-      <p class="code-foot muted">
-        全栈整合：binding 直绑、类型推导、calls 不出 CF · OR 需要自己管 key / fetch / 类型 / 错误。
-      </p>
-    </details>
+  <!-- ─── 数据安全 & 合规凭据 ─── -->
+  <section class="card compliance-card">
+    <div class="compliance-head">
+      <h3>🛡 数据安全与合规要点</h3>
+    </div>
+    <ol class="compliance-list">
+      <li>
+        <strong class="comp-tag comp-tag-or">OpenRouter 的数据留存规则</strong>
+        默认 OpenRouter <strong>不会保存输入的提示词</strong>（prompts），除非你主动选择"允许留存"（opt-in）。
+        具体行为取决于你调用的接口（endpoint）。调用时请这样配置：
+        <code class="mono">provider.data_collection: "deny"</code>（禁止收集数据） +
+        <code class="mono">provider.zdr: true</code>（开启零数据留存）。
+      </li>
+      <li>
+        <strong class="comp-tag comp-tag-cf">Cloudflare Workers AI 明确承诺：不拿你的数据训练模型</strong>
+        Cloudflare 官方原文：<em>"除非你明确同意，否则我们不会拿你的内容来训练 Workers AI 模型，也不会用来改进 Cloudflare 或任何第三方服务。"</em>
+      </li>
+      <li>
+        <strong class="comp-tag comp-tag-cf">Cloudflare AI Gateway 的零数据留存（ZDR）有边界</strong>
+        ZDR 功能<strong>只对以下情况生效</strong>：你使用了"统一计费 + Cloudflare 代管密钥"来调用模型。
+        如果你用自己的密钥（BYOK），<strong>不能享受</strong> ZDR 保护。
+      </li>
+      <li>
+        <strong class="comp-tag comp-tag-cf">合规认证 &amp; 凭据说明</strong>
+        Cloudflare 持有的认证：<strong>SOC 2 / ISO 27001 / GDPR / HIPAA / PCI DSS</strong>。
+        以
+        <a href="https://www.cloudflare.com/trust-hub/compliance-resources/" target="_blank" rel="noopener">CF Trust Center</a>
+        + 合同 / BAA / DPA 与具体产品范围为准。
+      </li>
+    </ol>
+    <p class="compliance-source muted">
+      来源：
+      <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener">WAI Data Usage</a> ·
+      <a href="https://openrouter.ai/docs/features/zdr" target="_blank" rel="noopener">OR ZDR</a> ·
+      <a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank" rel="noopener">AIG UB</a>
+    </p>
   </section>
 
-  <!-- ─── 高级模式 toggle（DATA-SOURCES §5.6） ─── -->
-  <section class="card advanced-card">
-    <details id="advanced-details">
-      <summary>
-        <span class="summary-title">🔓 高级模式 · 真闭源 vendor 演示</span>
-        <span class="summary-hint muted">日 5 次保护用户配额 · 展开</span>
-      </summary>
-      <p class="advanced-foot muted">
-        Choice B 模拟模式诚实标注了底层是 OR free。如客户想看 <strong>真 BYOK 路径打到非主流 vendor</strong> 的 AIG dashboard 记录，可触发下方按钮。
-      </p>
-      <div class="advanced-grid">
-        <button class="btn-advanced" id="advanced-ds-btn" data-vendor="ds">
-          <span class="advanced-vendor">DeepSeek 真演</span>
-          <span class="advanced-quota">剩余 <span id="advanced-ds-remaining">—</span> / <span id="advanced-ds-limit">5</span></span>
-        </button>
-        <button class="btn-advanced" id="advanced-mimo-btn" data-vendor="mimo">
-          <span class="advanced-vendor">MiMo 真演</span>
-          <span class="advanced-quota">剩余 <span id="advanced-mimo-remaining">—</span> / <span id="advanced-mimo-limit">5</span></span>
-        </button>
+  <!-- 参考手册 -->
+  <section class="card handbooks-card">
+    <h3 class="handbooks-title">配套参考<span class="cf-hl">手册</span></h3>
+    <p class="handbooks-sub muted">demo 里的每个数字 / 论点都源自下面两份手册的官方一手原文</p>
+    <div class="handbooks-list">
+      <a class="handbook-link" href="/openrouter-handbook" target="_blank" rel="noopener">
+        <span class="handbook-name">OpenRouter <span class="cf-hl">手册</span> →</span>
+        <span class="handbook-meta muted">11 sections · 模型清单 + 计费 + 竞品矩阵 + 陷阱</span>
+      </a>
+      <a class="handbook-link" href="/cloudflare-ai-handbook" target="_blank" rel="noopener">
+        <span class="handbook-name">Cloudflare AI <span class="cf-hl">手册</span> →</span>
+        <span class="handbook-meta muted">13 sections · Workers AI / AI Gateway / Vectorize / AI Search + 决策矩阵</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- 本 demo 用到的 CF 产品栈说明 -->
+  <section class="card demo-stack-card">
+    <h3 class="handbooks-title">本 demo 用到的 <span class="cf-hl">Cloudflare 产品栈</span></h3>
+    <p class="handbooks-sub muted">整个 demo 部署在 Cloudflare 全栈上 · 一个 wrangler.toml + 5 个 secrets 即可复刻 · 全程不依赖任何外部基础设施</p>
+    <div class="demo-stack-grid">
+      <div class="demo-stack-item">
+        <div class="demo-stack-name">Cloudflare <span class="cf-hl">Workers</span></div>
+        <div class="demo-stack-desc muted">运行时 · `src/index.ts` 一个 Worker 处理所有 9 个 <code class="mono">/api/*</code> 路由 · 静态 ASSETS 同时 serve <code class="mono">public/</code></div>
       </div>
-      <div id="advanced-result" class="advanced-result" hidden></div>
-    </details>
+      <div class="demo-stack-item">
+        <div class="demo-stack-name"><span class="cf-hl">AI Gateway</span></div>
+        <div class="demo-stack-desc muted">网关 <code class="mono">cf-ai-demo-main</code> · 4 个真 Dynamic Routes（failover / ab-test / conditional / budget）+ Custom Provider <code class="mono">custom-mimo</code> + BYOK keys</div>
+      </div>
+      <div class="demo-stack-item">
+        <div class="demo-stack-name"><span class="cf-hl">Workers AI</span></div>
+        <div class="demo-stack-desc muted">Llama 3.1-70b / 3.1-8b / 3.3-70b-fp8-fast 跑在 CF 边缘 GPU · cache demo / edge demo / routing fallback 都靠它</div>
+      </div>
+      <div class="demo-stack-item">
+        <div class="demo-stack-name"><span class="cf-hl">D1</span></div>
+        <div class="demo-stack-desc muted">SQLite 数据库 <code class="mono">cf-ai-demo · demo_sessions</code> 表 · 每次请求写 metadata · 观测 tab 实时 SQL 聚合</div>
+      </div>
+      <div class="demo-stack-item">
+        <div class="demo-stack-name"><span class="cf-hl">KV</span></div>
+        <div class="demo-stack-desc muted">DEMO_KV 命名空间 · 全局统计计数器（请求数 / cache hits / 累计省钱）</div>
+      </div>
+      <div class="demo-stack-item">
+        <div class="demo-stack-name"><span class="cf-hl">GraphQL Analytics API</span></div>
+        <div class="demo-stack-desc muted">观测 tab ③ 真打 <code class="mono">aiGatewayRequestsAdaptiveGroups</code> 拉网关过去 24h 流量分布 · 演示"接入客户自己体系"</div>
+      </div>
+    </div>
+    <p class="demo-stack-foot muted">
+      项目代码全部开源在 <a class="cf-hl-link" href="https://github.com/alyssa-lang/cf-ai-demo" target="_blank" rel="noopener">GitHub</a> ·
+      <code class="mono">wrangler deploy</code> 即可一键复刻到您自己的 CF 账号
+    </p>
   </section>
 
 </main>
 
-<!-- ─── advanced confirm modal ─── -->
-<div id="modal-backdrop" class="modal-backdrop" hidden>
-  <div class="modal" role="dialog" aria-labelledby="modal-title">
-    <h3 id="modal-title">真演确认</h3>
-    <p id="modal-body" class="modal-body">
-      此次演示将实际消耗你的 <strong id="modal-vendor">DeepSeek</strong> key 配额（你已持有）。<br>
-      今日剩余 <strong id="modal-remaining">—</strong> 次 · 是否继续？
-    </p>
+<!-- 首次访问引导 modal · 4 步 · localStorage 记录已看过 -->
+<div id="onboarding-modal" class="modal-backdrop" hidden>
+  <div class="modal onboarding-modal" role="dialog" aria-labelledby="ob-title">
+    <div class="ob-step-dots">
+      <span class="ob-dot is-active" data-step="1"></span>
+      <span class="ob-dot" data-step="2"></span>
+      <span class="ob-dot" data-step="3"></span>
+      <span class="ob-dot" data-step="4"></span>
+    </div>
+
+    <div class="ob-step is-active" data-ob-step="1">
+      <h3 id="ob-title">👋 欢迎来到 OR vs CF demo</h3>
+      <p>5 分钟看清 <strong class="cf-hl">OpenRouter</strong> 和 <strong class="cf-hl">Cloudflare AI Gateway / Workers AI</strong> 的治理能力差别。</p>
+      <p class="muted">demo 完全可交互：点按钮真打 API · 拖滑块算实时账单 · 查 GraphQL 拿真数据。</p>
+    </div>
+
+    <div class="ob-step" data-ob-step="2">
+      <h3>第 1 步 · 输入一个 <span class="cf-hl">prompt</span></h3>
+      <p>在顶部输入框写问题，或直接点下方 <strong>6 个预设场景</strong>（客服 FAQ / 邮件代写 / 代码 / 咨询 / 长输出 / 中文 emoji）。</p>
+      <p class="muted">下面 2 个下拉框可选 OR 侧模型 + CF 侧路径（4 种 AIG 接入：WAI 托管 / BYOK / Built-in / Unified Billing）。</p>
+    </div>
+
+    <div class="ob-step" data-ob-step="3">
+      <h3>第 2 步 · 切 tab 看 <span class="cf-hl">5 个能力</span></h3>
+      <ul class="ob-list">
+        <li><strong>① Response Cache</strong> — 同 prompt 提交 2 次，CF 第 2 次命中缓存 0ms</li>
+        <li><strong>② 计费对比</strong> — 拖滑块算 7 路径月账单，CF AIG BYOK vs OR PAYG 真实差额</li>
+        <li><strong>③ Dynamic Routing</strong> — 4 个真 dashboard route：故障 fallback / A-B 灰度 / 条件分流 / 限流降级</li>
+        <li><strong>④ 边缘推理</strong> — 世界地图飞线 · 看请求落地哪个 CF colo / OR provider</li>
+        <li><strong>⑤ 观测</strong> — 真打 CF GraphQL API 拉 24h 流量统计</li>
+      </ul>
+    </div>
+
+    <div class="ob-step" data-ob-step="4">
+      <h3>第 3 步 · 查看 <span class="cf-hl">配套手册</span></h3>
+      <p>页面底部 <strong>"配套参考手册"</strong> 是 demo 所有数字 / 论点的官方一手原文出处：</p>
+      <ul class="ob-list">
+        <li><strong>OpenRouter 手册</strong> — 11 sections · 模型清单 + 计费 + 竞品矩阵 + 陷阱</li>
+        <li><strong>Cloudflare AI 手册</strong> — 13 sections · WAI / AIG / Vectorize / AI Search + 决策矩阵</li>
+      </ul>
+      <p class="muted">客户技术尽调时直接给手册链接，省一轮反复确认。</p>
+    </div>
+
+    <div class="ob-actions">
+      <button id="ob-skip" class="btn-ghost">跳过</button>
+      <div class="ob-actions-right">
+        <button id="ob-prev" class="btn-ghost" hidden>← 上一步</button>
+        <button id="ob-next" class="btn-primary">下一步 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OR 429 撞硬限时弹窗 · runCacheDemo 检测到 429 自动打开 -->
+<div id="rate-limit-modal" class="modal-backdrop" hidden>
+  <div class="modal modal-wide" role="dialog" aria-labelledby="rl-title">
+    <h3 id="rl-title">🚦 OpenRouter 免费层撞硬限了</h3>
+    <div class="modal-body">
+      <p><strong>这不是 demo bug · 是 OR 平台的真实硬约束：</strong></p>
+      <ul class="rl-list">
+        <li>所有 <code>:free</code> 模型共享 <strong>每天 50 次请求/IP</strong> 上限</li>
+        <li>一旦撞上，今天所有 OR free 模型都返 <code>429</code></li>
+        <li>等 UTC 00:00 重置（北京 08:00），或 OR 账户充值 $10 解锁更高额度</li>
+      </ul>
+      <div class="rl-cf-pitch">
+        <h4>同样的场景，CF 这边怎么样：</h4>
+        <ul class="rl-list">
+          <li>🌐 <strong>Workers AI 托管</strong>：10K neurons/day 免费，撞限了是平台真硬限，不是 demo 代码加的人为限制</li>
+          <li><strong>AIG · BYOK 自带 key</strong>：vendor 直接出账给你，CF <strong>不抽任何手续费</strong>，不限调用次数</li>
+          <li>💳 <strong>AIG · Unified Billing</strong>：CF Credits 代付，vendor 价透传，只在充值时收 5%</li>
+        </ul>
+      </div>
+    </div>
     <div class="modal-actions">
-      <button id="modal-cancel" class="btn-ghost">取消</button>
-      <button id="modal-confirm" class="btn-primary">确认演示</button>
+      <button id="rate-limit-close" class="btn-primary">知道了 · 我换 CF 路径试试</button>
     </div>
   </div>
 </div>
 
 <footer class="footer">
   <div class="footer-inner">
-    <small>
-      🛡️ Cloudflare 官方声明：不使用 Customer Content 训练 Workers AI 模型 ·
-      <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener">原文政策详情 →</a>
-    </small>
     <div class="footer-actions">
-      <a class="btn-ghost" href="#" id="fork-cta">⭐ Fork repo · 30 分钟自己跑</a>
+      <a class="btn-ghost" href="#" id="fork-cta">Fork repo · 30 分钟自己跑</a>
     </div>
   </div>
 </footer>
 
-<!-- preview-mode banner（Choice B 模拟模式响应时由 JS 挂出） -->
+<!-- preview-mode banner（Choice B 模拟模式响应时由 JS 挂出 · M7-step2 起底层是 AIG-BYOK MiMo） -->
 <template id="preview-banner-tpl">
   <div class="preview-banner">
-    ⚠️ 本路径演示 AIG 治理能力 · 底层实际调用 OR <code>deepseek-v4-flash:free</code>。
-    如需真实 Claude / GPT 输出，请配自己的 vendor key（Fork repo 后 wrangler secret put）。
+    ⚠️ 本路径演示 AIG-BYOK 接闭源 vendor 的真实流程 · 底层用 <code>mimo-v2-pro</code>（小米闭源）经 AIG Custom Provider 代演。
+    如需真实 Claude / GPT 输出，把 Anthropic / OpenAI key 同样挂到 AIG dashboard（built-in 或 Custom Provider）即可。
   </div>
 </template>
 
-<script src="/app.js" type="module"></script>
+<script src="/app.js?v=19" type="module"></script>
 </body>
 </html>

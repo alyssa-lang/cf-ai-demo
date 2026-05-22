@@ -88,7 +88,7 @@ curl https://openrouter.ai/api/v1/chat/completions \
 ### 3.2 启用 Logs · 关闭 prompt logging
 
 - Settings → Logs → 启用基本日志
-- **"Log Prompts"** = OFF（避免存客户输入的真实文本）
+- **"Log Prompts"** = OFF（手动关 · **官方默认是 ON**，要主动切掉才不会留客户 prompt）
 - Retention 默认 100,000 条
 
 ### 3.3 添加 Provider Key · OpenRouter（OR 是 built-in，不是 Custom）
@@ -307,7 +307,7 @@ KV 存计数：`adv:ds:YYYY-MM-DD` 和 `adv:mimo:YYYY-MM-DD`，到达 5 即拒�
 ### 7.1 客户输入的 prompt 怎么处理
 
 - AIG 缓存 5 分钟 TTL（含完整 body 做 cache key）
-- AIG `Log Prompts` 默认 OFF（§3.2）
+- AIG `Log Prompts` 本 demo 显式关闭（§3.2）· **官方默认是 ON**，部署时务必手动切
 - Worker 不主动持久化客户 prompt（只在 D1 存 metadata：模型、延迟、cost、cache_hit、ts）
 
 ### 7.2 主屏 placeholder 提示

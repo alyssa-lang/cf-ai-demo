@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CF AI Demo · OpenRouter Comparison Layout</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --soft: #f9fafb;
+      --soft-2: #f2f6f9;
+      --text: #111827;
+      --muted: #6b7280;
+      --line: #dfe5ec;
+      --cf: #0f7f96;
+      --cf-dark: #0b6578;
+      --or: #c2410c;
+      --green: #047857;
+      --amber: #b45309;
+      --red: #b91c1c;
+      --violet: #6d28d9;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+      --radius: 8px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      letter-spacing: 0;
+    }
+
+    button, textarea { font: inherit; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    .topbar {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 0 32px;
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(10px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: var(--cf);
+      color: #fff;
+      font-weight: 850;
+    }
+    .brand h1 { margin: 0; font-size: 20px; line-height: 1.1; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+    .top-facts {
+      display: flex;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .fact-pill {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 999px;
+      padding: 7px 10px;
+    }
+    .fact-pill strong { color: var(--green); }
+
+    .shell {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 28px 32px 44px;
+      display: grid;
+      grid-template-columns: 292px minmax(0, 1fr);
+      gap: 22px;
+    }
+
+    .rail {
+      align-self: start;
+      position: sticky;
+      top: 100px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .rail-head { padding: 18px; border-bottom: 1px solid var(--line); }
+    .rail-head h2 { margin: 0 0 6px; font-size: 15px; }
+    .rail-head p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+
+    .steps { display: grid; gap: 2px; padding: 8px; }
+    .step {
+      width: 100%;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      display: grid;
+      grid-template-columns: 30px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 10px;
+      color: var(--muted);
+      text-align: left;
+      cursor: pointer;
+    }
+    .step:hover { background: var(--soft-2); }
+    .step.active { background: #e7f6f9; color: var(--cf-dark); }
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 780;
+    }
+    .step-title { display: block; color: var(--text); font-size: 14px; font-weight: 780; }
+    .step.active .step-title { color: var(--cf-dark); }
+    .step-desc { display: block; margin-top: 2px; font-size: 12px; }
+
+    .workspace { display: grid; gap: 18px; min-width: 0; }
+    .panel { display: none; gap: 18px; }
+    .panel.active { display: grid; }
+
+    .hero, .intro, .run-strip, .mode-section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .hero { padding: 24px; }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+      margin-top: 16px;
+    }
+    .hero h2 { margin: 0; font-size: 28px; line-height: 1.18; }
+    .hero p { margin: 10px 0 0; color: var(--muted); line-height: 1.65; font-size: 14.5px; }
+    .thesis-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--soft);
+      padding: 16px;
+    }
+    .thesis-card h3 { margin: 0 0 8px; font-size: 15px; }
+    .thesis-card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+    .intro { padding: 22px 24px; }
+    .eyebrow {
+      color: var(--cf);
+      text-transform: uppercase;
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: 0.08em;
+    }
+    .intro-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 22px;
+    }
+    .intro h2 { margin: 0; font-size: 26px; line-height: 1.2; }
+    .intro p { max-width: 830px; margin: 10px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.65; }
+    .verdict {
+      flex: 0 0 auto;
+      border-radius: 999px;
+      border: 1px solid #a7f3d0;
+      background: #ecfdf5;
+      color: var(--green);
+      padding: 8px 12px;
+      font-weight: 780;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .run-strip { padding: 18px; display: grid; gap: 12px; }
+    .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 14px; align-items: end; }
+    label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 13px; font-weight: 680; }
+    textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--text);
+      padding: 13px 14px;
+      outline: none;
+      font-size: 15px;
+    }
+    textarea:focus { border-color: #7dd3fc; box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14); }
+    .run-btn {
+      height: 48px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--cf);
+      color: white;
+      font-weight: 830;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(15, 127, 150, 0.22);
+    }
+    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 12.5px;
+    }
+
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .path-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-width: 0;
+    }
+    .path-card.cf { border-color: #86efac; }
+    .path-card.or { border-color: #fed7aa; }
+    .path-card.neutral { border-color: #c7d2fe; }
+
+    .card-head {
+      padding: 16px 18px 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .route-label { font-size: 16px; font-weight: 850; }
+    .cf .route-label { color: var(--cf-dark); }
+    .or .route-label { color: var(--or); }
+    .neutral .route-label { color: var(--violet); }
+    .route-sub { margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+    .badge {
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 820;
+      white-space: nowrap;
+    }
+    .badge.hit { background: #dcfce7; color: var(--green); }
+    .badge.live { background: #ffedd5; color: var(--or); }
+    .badge.fail { background: #fee2e2; color: var(--red); }
+    .badge.fallback { background: #ede9fe; color: var(--violet); }
+
+    .identity {
+      margin: 0 18px 14px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--soft);
+      padding: 12px;
+      display: grid;
+      gap: 9px;
+    }
+    .id-row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 10px;
+      align-items: baseline;
+      font-size: 12.5px;
+    }
+    .id-row b { color: var(--muted); font-weight: 680; }
+    .id-row code, .id-row span:last-child { color: #1f2937; overflow-wrap: anywhere; line-height: 1.45; }
+
+    .meter { height: 7px; margin: 0 18px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .meter span { display: block; height: 100%; border-radius: inherit; }
+    .cf .meter span { width: 14%; background: var(--cf); }
+    .or .meter span { width: 76%; background: var(--or); }
+    .neutral .meter span { width: 44%; background: var(--violet); }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; padding: 14px 18px 10px; }
+    .metric {
+      min-height: 68px;
+      border: 1px solid #eef2f7;
+      background: var(--soft);
+      border-radius: 7px;
+      padding: 10px;
+    }
+    .metric-label { color: var(--muted); font-size: 11.5px; margin-bottom: 6px; }
+    .metric-value { font-size: 18px; font-weight: 850; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .metric-value.green { color: var(--green); }
+    .metric-value.orange { color: var(--or); }
+    .metric-value.red { color: var(--red); }
+    .metric-value.violet { color: var(--violet); }
+
+    .output { margin: 8px 18px 18px; border: 1px dashed var(--line); border-radius: 7px; background: #fff; padding: 13px 14px; }
+    .output-title { color: var(--muted); font-size: 12px; font-weight: 760; margin-bottom: 7px; }
+    .output p { margin: 0; color: #374151; font-size: 14px; line-height: 1.62; }
+
+    .explain {
+      border-radius: var(--radius);
+      background: #0f172a;
+      color: #dbe3ef;
+      box-shadow: var(--shadow);
+      padding: 16px 18px;
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: center;
+    }
+    .explain p { margin: 0; color: #cbd5e1; line-height: 1.55; font-size: 14px; }
+    .explain strong { color: white; }
+    .next-btn {
+      flex: 0 0 auto;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 7px;
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      padding: 10px 13px;
+      font-size: 13px;
+      font-weight: 780;
+      cursor: pointer;
+    }
+
+    .billing-grid, .mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .calc-card, .note-card, .mode-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+    .bar-list { display: grid; gap: 14px; margin-top: 18px; }
+    .bar-row { display: grid; grid-template-columns: 170px 1fr 110px; gap: 12px; align-items: center; font-size: 14px; }
+    .bar-track { height: 30px; background: #eef2f7; border-radius: 6px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--cf); }
+    .bar-fill.or { background: var(--or); }
+    .bar-fill.gray { background: #94a3b8; }
+    .note-card h3, .calc-card h3, .mode-card h3 { margin: 0 0 10px; font-size: 17px; }
+    .note-card p, .calc-card p, .mode-card p { color: var(--muted); line-height: 1.65; font-size: 14px; }
+
+    .timeline { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; display: grid; gap: 10px; }
+    .event { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); padding: 12px; font-size: 13px; }
+    .event strong { color: var(--text); }
+    .event .time { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .observe-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
+    .kpi .metric-label { font-size: 12px; }
+    .kpi .metric-value { font-size: 25px; }
+
+    .mode-section { padding: 22px 24px; }
+    .mode-section h2 { margin: 0; font-size: 22px; }
+    .mode-section > p { margin: 8px 0 18px; color: var(--muted); line-height: 1.6; }
+    .mode-card code { display: block; margin-top: 10px; padding: 10px; background: #111827; color: #e5e7eb; border-radius: 7px; font-size: 12px; overflow-wrap: anywhere; }
+
+    @media (max-width: 1120px) {
+      .shell { grid-template-columns: 1fr; padding: 20px; }
+      .rail { position: static; }
+      .steps { grid-template-columns: repeat(5, minmax(150px, 1fr)); overflow-x: auto; }
+      .step { min-width: 160px; }
+      .hero-grid, .compare-grid, .billing-grid, .mode-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .topbar { padding: 0 18px; }
+      .top-facts { display: none; }
+      .intro-row, .explain { display: block; }
+      .verdict { display: inline-block; margin-top: 14px; }
+      .run-grid { grid-template-columns: 1fr; }
+      .run-btn { width: 100%; }
+      .metrics, .observe-grid { grid-template-columns: repeat(2, 1fr); }
+      .bar-row, .event { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">CF</div>
+      <div>
+        <h1>Cloudflare AI Stack vs OpenRouter</h1>
+        <p>主线来自 OpenRouter handbook：模型聚合层 vs 生产治理层</p>
+      </div>
+    </div>
+    <div class="top-facts">
+      <span class="fact-pill">本次会话节省 <strong>$4.27</strong></span>
+      <span class="fact-pill">Cache HIT <strong>30</strong></span>
+      <span class="fact-pill">请求 <strong>47</strong></span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <aside class="rail">
+      <div class="rail-head">
+        <h2>对比主线</h2>
+        <p>先回答 handbook 的对比问题；AIG 的接入方式放在页面底部作为落地示例。</p>
+      </div>
+      <nav class="steps" aria-label="demo steps">
+        <button class="step active" data-panel="positioning"><span class="step-num">0</span><span><span class="step-title">Positioning</span><span class="step-desc">OR 解决什么 / 不解决什么</span></span></button>
+        <button class="step" data-panel="cache"><span class="step-num">1</span><span><span class="step-title">Cache</span><span class="step-desc">OR prompt cache vs AIG response cache</span></span></button>
+        <button class="step" data-panel="billing"><span class="step-num">2</span><span><span class="step-title">Billing</span><span class="step-desc">OR PAYG vs AIG BYOK</span></span></button>
+        <button class="step" data-panel="routing"><span class="step-num">3</span><span><span class="step-title">Routing</span><span class="step-desc">OR provider route vs AIG fallback</span></span></button>
+        <button class="step" data-panel="edge"><span class="step-num">4</span><span><span class="step-title">Edge</span><span class="step-desc">OR 转发 vs Workers AI 边缘</span></span></button>
+        <button class="step" data-panel="observe"><span class="step-num">5</span><span><span class="step-title">Observe</span><span class="step-desc">OR activity vs AIG analytics</span></span></button>
+      </nav>
+    </aside>
+
+    <section class="workspace">
+      <section class="panel active" id="positioning">
+        <div class="hero">
+          <div class="eyebrow">Handbook framing</div>
+          <h2>OpenRouter 是优秀的模型聚合层；Cloudflare 补的是生产治理层。</h2>
+          <p>这个 demo 不应该一上来讲 AIG 有几种调用方式。先按手册主线证明：同样能调模型时，Cloudflare AI Gateway / Workers AI 多了哪些 OpenRouter 不完整覆盖的生产能力。</p>
+          <div class="hero-grid">
+            <div class="thesis-card">
+              <h3>OpenRouter 解决的问题</h3>
+              <ul>
+                <li>一个 API 接很多模型和 provider</li>
+                <li>快速试模型、切模型、比较价格</li>
+                <li>provider routing 与基础 activity dashboard</li>
+              </ul>
+            </div>
+            <div class="thesis-card">
+              <h3>Cloudflare 作为补充 / 替代的价值</h3>
+              <ul>
+                <li>AI Gateway：response cache、rate limit、logs、dynamic routing、BYOK 0%</li>
+                <li>Workers AI：Cloudflare 边缘推理与透明 neurons 计费</li>
+                <li>Cloudflare 栈内：Worker、D1、KV、AIG、WAI 可以拼成完整 AI app 控制面</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="explain">
+          <p><strong>演示原则：</strong>对比阶段只讲“能力差异”。AIG built-in / BYOK / Unified Billing / Custom Provider 这些接入方式放到底部，作为“客户如果要落地，怎么接”的示例。</p>
+          <button class="next-btn" data-next="cache">开始对比：Cache</button>
+        </div>
+      </section>
+
+      <section class="panel" id="cache">
+        <div class="intro">
+          <div class="eyebrow">Comparison 01 · Cache</div>
+          <div class="intro-row">
+            <div>
+              <h2>OpenRouter 主要是 token-level prompt caching；AIG 是 response-level 整请求缓存。</h2>
+              <p>这个 tab 用同一个 OpenRouter free 模型跑同一个 prompt。左边经 AIG 代理 OR，右边直连 OR；模型相同，差异来自 AIG response cache。</p>
+            </div>
+            <div class="verdict">AIG HIT：18ms · 上游调用 0</div>
+          </div>
+        </div>
+
+        <div class="run-strip">
+          <div class="run-grid">
+            <div>
+              <label for="prompt-cache">实验 prompt</label>
+              <textarea id="prompt-cache">帮我写一封感谢老板加薪的邮件</textarea>
+            </div>
+            <button class="run-btn">再提交一次，看缓存</button>
+          </div>
+          <div class="preset-row">
+            <button class="chip">客服 FAQ</button>
+            <button class="chip">邮件代写</button>
+            <button class="chip">企业 RAG 咨询</button>
+          </div>
+        </div>
+
+        <div class="compare-grid">
+          <article class="path-card cf">
+            <div class="card-head">
+              <div><div class="route-label">Cloudflare AI Gateway</div><div class="route-sub">response cache · 代理同一个 OR 模型</div></div>
+              <div class="badge hit">CACHE HIT</div>
+            </div>
+            <div class="identity">
+              <div class="id-row"><b>模型</b><code>deepseek/deepseek-v4-flash:free</code></div>
+              <div class="id-row"><b>路径</b><span>AIG → OpenRouter</span></div>
+              <div class="id-row"><b>缓存语义</b><span>完整 request body 命中后直接返回 response</span></div>
+            </div>
+            <div class="meter"><span></span></div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">延迟</div><div class="metric-value green">18ms</div></div>
+              <div class="metric"><div class="metric-label">成本</div><div class="metric-value green">$0</div></div>
+              <div class="metric"><div class="metric-label">缓存</div><div class="metric-value green">HIT</div></div>
+              <div class="metric"><div class="metric-label">上游调用</div><div class="metric-value green">0</div></div>
+            </div>
+            <div class="output"><div class="output-title">模型输出</div><p>当然可以。以下是一封简洁得体的感谢邮件：感谢您对我近期工作的认可和薪资调整...</p></div>
+          </article>
+
+          <article class="path-card or">
+            <div class="card-head">
+              <div><div class="route-label">OpenRouter Direct</div><div class="route-sub">同 model id，仍需 live call</div></div>
+              <div class="badge live">LIVE CALL</div>
+            </div>
+            <div class="identity">
+              <div class="id-row"><b>模型</b><code>deepseek/deepseek-v4-flash:free</code></div>
+              <div class="id-row"><b>路径</b><span>OpenRouter API direct</span></div>
+              <div class="id-row"><b>缓存语义</b><span>provider/token-level prompt cache，不是统一 response replay</span></div>
+            </div>
+            <div class="meter"><span></span></div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">延迟</div><div class="metric-value orange">1,124ms</div></div>
+              <div class="metric"><div class="metric-label">成本</div><div class="metric-value">$0</div></div>
+              <div class="metric"><div class="metric-label">缓存</div><div class="metric-value orange">MISS</div></div>
+              <div class="metric"><div class="metric-label">上游调用</div><div class="metric-value orange">1</div></div>
+            </div>
+            <div class="output"><div class="output-title">模型输出</div><p>主题：感谢您的认可与支持。您好，非常感谢公司和您对我工作的肯定...</p></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" id="billing">
+        <div class="intro">
+          <div class="eyebrow">Comparison 02 · Billing</div>
+          <div class="intro-row">
+            <div>
+              <h2>OpenRouter PAYG 快；AIG BYOK 在高流量 vendor key 场景更省。</h2>
+              <p>按 handbook 口径：OR PAYG 有 5.5% 充值费；OR BYOK 是另一套前 1M requests/月免费的规则。demo 只拿 OR PAYG 和 CF AIG BYOK 做清晰对比。</p>
+            </div>
+            <div class="verdict">$10k/月 → 差 $550/月</div>
+          </div>
+        </div>
+        <div class="billing-grid">
+          <div class="calc-card">
+            <h3>月 token 消费假设：$10,000</h3>
+            <p>此处不是模型输出，而是 handbook Section 6 的账单结构演示。</p>
+            <div class="bar-list">
+              <div class="bar-row"><strong>Vendor Direct</strong><div class="bar-track"><div class="bar-fill gray" style="width:72%"></div></div><strong>$10,000</strong></div>
+              <div class="bar-row"><strong>CF AIG BYOK</strong><div class="bar-track"><div class="bar-fill" style="width:72%"></div></div><strong>$10,000</strong></div>
+              <div class="bar-row"><strong>OpenRouter PAYG</strong><div class="bar-track"><div class="bar-fill or" style="width:76%"></div></div><strong>$10,550</strong></div>
+            </div>
+          </div>
+          <div class="note-card">
+            <h3>客户话术</h3>
+            <p>“OpenRouter 很适合快速评估和小中流量统一付费；如果你已经有高流量 vendor key，AIG BYOK 前置可以保留直连账单，同时加缓存、限流、日志、fallback。”</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="routing">
+        <div class="intro">
+          <div class="eyebrow">Comparison 03 · Routing</div>
+          <div class="intro-row">
+            <div>
+              <h2>OpenRouter 是 provider/model routing；AIG 强调应用治理层 fallback。</h2>
+              <p>这里展示 OR free 端点故障时，AIG route fallback 到 Workers AI。客户看到的是“业务不中断”，而不是 AIG 有几种接入方式。</p>
+            </div>
+            <div class="verdict">OR 故障 → WAI 接管</div>
+          </div>
+        </div>
+        <div class="compare-grid">
+          <article class="path-card cf">
+            <div class="card-head">
+              <div><div class="route-label">Cloudflare AI Gateway</div><div class="route-sub">应用治理层 route flow</div></div>
+              <div class="badge fallback">FALLBACK</div>
+            </div>
+            <div class="identity">
+              <div class="id-row"><b>Primary</b><code>OpenRouter · deepseek/deepseek-v4-flash:free</code></div>
+              <div class="id-row"><b>Fallback</b><code>Workers AI · @cf/meta/llama-3.3-70b-instruct-fp8-fast</code></div>
+              <div class="id-row"><b>触发</b><span>5xx / 429 / quota / budget 条件</span></div>
+            </div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">Primary</div><div class="metric-value red">DOWN</div></div>
+              <div class="metric"><div class="metric-label">Fallback</div><div class="metric-value violet">OK</div></div>
+              <div class="metric"><div class="metric-label">延迟</div><div class="metric-value green">412ms</div></div>
+              <div class="metric"><div class="metric-label">应用</div><div class="metric-value green">运行</div></div>
+            </div>
+            <div class="output"><div class="output-title">fallback 输出</div><p>当前主上游不可用，已切换到 Workers AI Llama 70B 返回结果。</p></div>
+          </article>
+          <article class="path-card or">
+            <div class="card-head">
+              <div><div class="route-label">OpenRouter Direct</div><div class="route-sub">provider fallback 能力存在，但局限在 OR provider 生态内</div></div>
+              <div class="badge fail">5xx</div>
+            </div>
+            <div class="identity">
+              <div class="id-row"><b>请求模型</b><code>deepseek/deepseek-v4-flash:free</code></div>
+              <div class="id-row"><b>provider</b><span>provider.order exhausted / upstream 429</span></div>
+              <div class="id-row"><b>结果</b><span>跨产品降级需要应用侧自己写</span></div>
+            </div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">状态</div><div class="metric-value red">ERROR</div></div>
+              <div class="metric"><div class="metric-label">延迟</div><div class="metric-value orange">903ms</div></div>
+              <div class="metric"><div class="metric-label">跨产品</div><div class="metric-value red">无</div></div>
+              <div class="metric"><div class="metric-label">输出</div><div class="metric-value red">失败</div></div>
+            </div>
+            <div class="output"><div class="output-title">错误信息</div><p>Provider returned error. No fallback provider available for this direct route.</p></div>
+          </article>
+        </div>
+        <div class="timeline">
+          <div class="event"><span class="time">15:42:01</span><strong>Primary OK</strong><span>OpenRouter / DS v4-flash · 332ms</span></div>
+          <div class="event"><span class="time">15:42:08</span><strong>Primary DOWN</strong><span>OR upstream 429 / provider error</span></div>
+          <div class="event"><span class="time">15:42:08</span><strong>Fallback OK</strong><span>Workers AI Llama 3.3 70B · 412ms</span></div>
+        </div>
+      </section>
+
+      <section class="panel" id="edge">
+        <div class="intro">
+          <div class="eyebrow">Comparison 04 · Edge</div>
+          <div class="intro-row">
+            <div>
+              <h2>OpenRouter 是 API 转发聚合；Workers AI 是 Cloudflare 边缘推理。</h2>
+              <p>这一页不要叫 AIG 对比 OR。它是 Workers AI vs OpenRouter provider，对应 handbook 里的边缘推理维度。</p>
+            </div>
+            <div class="verdict">SIN 实测快 18%</div>
+          </div>
+        </div>
+        <div class="compare-grid">
+          <article class="path-card cf">
+            <div class="card-head">
+              <div><div class="route-label">Cloudflare Workers AI</div><div class="route-sub">Worker binding · env.AI.run()</div></div>
+              <div class="badge hit">EDGE</div>
+            </div>
+            <div class="identity">
+              <div class="id-row"><b>模型</b><code>@cf/meta/llama-3.3-70b-instruct-fp8-fast</code></div>
+              <div class="id-row"><b>位置</b><span>Cloudflare colo SIN</span></div>
+              <div class="id-row"><b>计费</b><span>Workers AI neurons</span></div>
+            </div>
+            <div class="meter"><span></span></div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">延迟</div><div class="metric-value green">1,671ms</div></div>
+              <div class="metric"><div class="metric-label">节点</div><div class="metric-value green">SIN</div></div>
+              <div class="metric"><div class="metric-label">路径</div><div class="metric-value green">CF 内</div></div>
+              <div class="metric"><div class="metric-label">模型类型</div><div class="metric-value">open</div></div>
+            </div>
+            <div class="output"><div class="output-title">模型输出</div><p>边缘推理适合对延迟敏感的交互场景。请求可以在离用户更近的 Cloudflare 网络上完成...</p></div>
+          </article>
+          <article class="path-card or">
+            <div class="card-head">
+              <div><div class="route-label">OpenRouter → provider</div><div class="route-sub">路由到第三方推理服务商</div></div>
+              <div class="badge live">LIVE CALL</div>
+            </div>
+            <div class="identity">
+              <div class="id-row"><b>模型</b><code>meta-llama/llama-3.3-70b-instruct</code></div>
+              <div class="id-row"><b>provider</b><span>OpenRouter selected provider</span></div>
+              <div class="id-row"><b>计费</b><span>OR/provider token pricing</span></div>
+            </div>
+            <div class="meter"><span></span></div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-label">延迟</div><div class="metric-value orange">2,036ms</div></div>
+              <div class="metric"><div class="metric-label">节点</div><div class="metric-value">未知</div></div>
+              <div class="metric"><div class="metric-label">路径</div><div class="metric-value orange">外跳</div></div>
+              <div class="metric"><div class="metric-label">模型类型</div><div class="metric-value">open</div></div>
+            </div>
+            <div class="output"><div class="output-title">模型输出</div><p>边缘部署可以降低网络延迟，但实际速度取决于 provider 所在区域、排队、模型大小和 prompt 长度。</p></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" id="observe">
+        <div class="intro">
+          <div class="eyebrow">Comparison 05 · Observability / Privacy</div>
+          <div class="intro-row">
+            <div>
+              <h2>OpenRouter 有 Activity；AIG 更像生产治理日志和分析面。</h2>
+              <p>观测页承接 handbook 的 observability / privacy：不要只秀 D1 图表，要说明 demo 自建数据和 AIG 官方 logs/analytics 的边界。</p>
+            </div>
+            <div class="verdict">可运营，但隐私口径要清楚</div>
+          </div>
+        </div>
+        <div class="observe-grid">
+          <div class="kpi"><div class="metric-label">总请求</div><div class="metric-value">47</div></div>
+          <div class="kpi"><div class="metric-label">缓存命中率</div><div class="metric-value green">64%</div></div>
+          <div class="kpi"><div class="metric-label">错误率</div><div class="metric-value orange">8%</div></div>
+          <div class="kpi"><div class="metric-label">平均延迟</div><div class="metric-value">742ms</div></div>
+        </div>
+        <div class="compare-grid">
+          <article class="path-card or">
+            <div class="card-head"><div><div class="route-label">OpenRouter Activity</div><div class="route-sub">模型调用、provider、usage 视图</div></div><div class="badge live">BASIC</div></div>
+            <div class="identity">
+              <div class="id-row"><b>适合</b><span>调试模型、查 usage、看 provider 执行</span></div>
+              <div class="id-row"><b>隐私</b><span>OR 自身默认不留 prompts；provider 政策按 endpoint 区分</span></div>
+              <div class="id-row"><b>限制</b><span>不是 Cloudflare 栈内统一治理面</span></div>
+            </div>
+          </article>
+          <article class="path-card cf">
+            <div class="card-head"><div><div class="route-label">AI Gateway Analytics / Logs</div><div class="route-sub">生产治理、cache、错误、成本、Logpush</div></div><div class="badge hit">GOVERNANCE</div></div>
+            <div class="identity">
+              <div class="id-row"><b>适合</b><span>按应用、路径、模型观察成本 / 延迟 / cache hit / error</span></div>
+              <div class="id-row"><b>隐私</b><span>logs 默认开启；demo 应明确关闭 prompt/payload logging</span></div>
+              <div class="id-row"><b>补充</b><span>WAI 不训练承诺不自动覆盖 OR/vendor 路径</span></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="mode-section">
+        <div class="eyebrow">Implementation examples · 放在对比之后</div>
+        <h2>CF AI Gateway 的几种调用方式放这里，不抢主线。</h2>
+        <p>客户看完差异后，才需要知道怎么接。这里可以作为 demo 底部的“落地路径”模块，而不是比较 OpenRouter 的核心 tab。</p>
+        <div class="mode-grid">
+          <div class="mode-card">
+            <h3>① Built-in provider</h3>
+            <p>适合代理 OpenRouter / OpenAI / Anthropic 等已支持 provider，加统一日志、缓存、限流。</p>
+            <code>/v1/{account}/{gateway}/openrouter/v1/chat/completions</code>
+          </div>
+          <div class="mode-card">
+            <h3>② BYOK</h3>
+            <p>客户自带 vendor key，vendor 侧出账，Cloudflare 做治理层。主打 0% 平台手续费。</p>
+            <code>Provider Keys → Add key → route through AIG</code>
+          </div>
+          <div class="mode-card">
+            <h3>③ Unified Billing</h3>
+            <p>Cloudflare 代管凭证和账单，适合想少管 key 的团队。注意 UB 有 transaction convenience fee。</p>
+            <code>AI Gateway → Unified Billing credits</code>
+          </div>
+          <div class="mode-card">
+            <h3>④ Custom provider</h3>
+            <p>适合 OpenAI-compatible 的长尾 / 国产 / 内部模型端点。作为“能接入”的示例，不放在对比主线里。</p>
+            <code>Custom provider → Base URL + API key</code>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const steps = Array.from(document.querySelectorAll(".step"));
+    const panels = Array.from(document.querySelectorAll(".panel"));
+    function showPanel(id) {
+      steps.forEach((step) => step.classList.toggle("active", step.dataset.panel === id));
+      panels.forEach((panel) => panel.classList.toggle("active", panel.id === id));
+    }
+    steps.forEach((step) => step.addEventListener("click", () => showPanel(step.dataset.panel)));
+    document.querySelectorAll("[data-next]").forEach((btn) => {
+      btn.addEventListener("click", () => showPanel(btn.dataset.next));
+    });
+  </script>
+</body>
+</html>

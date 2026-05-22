@@ -10,8 +10,7 @@ export interface Env {
   // vars（wrangler.toml [vars]）
   DEFAULT_MODEL: string;
   EDGE_MODEL: string;
-  DAILY_IP_LIMIT: string;
-  DAILY_ADVANCED_LIMIT: string;
+  MIMO_MODEL: string;
 
   DEMO_KV: KVNamespace;
   DEMO_DB: D1Database;
@@ -20,27 +19,33 @@ export interface Env {
   CF_ACCOUNT_ID?: string;
   CF_AIG_ID?: string;
   CF_AIG_TOKEN?: string;
+  CF_API_TOKEN?: string;   // 用于调 CF GraphQL Analytics API (observe ③ 真打 demo)
   OPENROUTER_API_KEY?: string;
   DEEPSEEK_API_KEY?: string;
   MIMO_API_KEY?: string;
 }
 
 // ─── /api/cache-demo ───
+export type CfStack = "aig-wai" | "aig-mimo" | "aig-ds" | "aig-builtin";
+
 export interface CacheDemoRequest {
   prompt: string;
-  route: "cf" | "or";
   session_id: string;
-  preview?: boolean;       // Choice B 模拟模式 flag
-  model?: string;          // 客户在 UI 选的 model id（preview=true 时后端忽略实际打 v4-flash）
+  side: "cf" | "or";
+  cf_stack?: CfStack;      // side='cf' 时必填，决定后端调哪个 lib
+  cf_model?: string;       // side='cf' 时所选模型 id（@cf/... 或 mimo-v2-pro 或 anthropic/claude-...）
+  or_model?: string;       // side='or' 时所选 OR 模型 id（默认 env.DEFAULT_MODEL）
 }
 export interface CacheDemoResponse {
   text: string;
   latency_ms: number;
   cost_usd: number;
   cache_hit: boolean;
-  model: string;           // 实际打的 model（preview 模式下与 request.model 可能不一致）
-  route: "cf" | "or";
-  preview_mode?: boolean;
+  model: string;           // 实际打的 model
+  side: "cf" | "or";
+  stack: CfStack | "or-direct";
+  mock: boolean;           // true = 未配 key 的 vendor 路径示意，未真调用
+  reasoning?: string;      // thinking 模型的 reasoning_content
 }
 
 // ─── /api/edge-demo ───
@@ -81,25 +86,6 @@ export interface StatsResponse {
   cache_hits: number;
   total_requests: number;
   cache_hit_rate: number;
-}
-
-// ─── /api/advanced/{vendor} (高级模式 · 真闭源 vendor) ───
-export type AdvancedVendor = "ds" | "mimo";
-export interface AdvancedDemoRequest {
-  prompt: string;
-  session_id: string;
-}
-export interface AdvancedDemoResponse {
-  vendor: AdvancedVendor;
-  text: string;
-  latency_ms: number;
-  remaining: number;     // 今日剩余次数
-  limit: number;         // 日上限（5）
-  simulated: boolean;    // true 表示后端只做了 KV 计数没真调（key 未配）；M4 接 key 后 false
-}
-export interface AdvancedQuotaResponse {
-  ds:   { remaining: number; limit: number };
-  mimo: { remaining: number; limit: number };
 }
 
 // ─── /api/observability ───

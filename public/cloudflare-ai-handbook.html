@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloudflare AI 全家桶手册 · 2026年5月版</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #fafbfc;
+    --panel: #ffffff;
+    --panel-2: #f3f4f6;
+    --panel-3: #f9fafb;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #111827;
+    --text-2: #374151;
+    --muted: #6b7280;
+    --accent: #0e7490;       /* teal-700 */
+    --accent-2: #6d28d9;     /* violet-700 */
+    --cf-orange: #f6821f;    /* Cloudflare brand orange */
+    --green: #047857;
+    --orange: #c2410c;
+    --red: #b91c1c;
+    --yellow: #ca8a04;
+    --blue: #1d4ed8;
+    --pink: #be185d;
+    --shadow: 0 1px 3px rgba(17,24,39,0.06);
+    --shadow-lg: 0 4px 24px rgba(17,24,39,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; line-height: 1.65; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  aside {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    background: var(--panel); border-right: 1px solid var(--border);
+    padding: 28px 18px;
+  }
+  aside .logo { font-size: 18px; font-weight: 700; margin-bottom: 6px; background: linear-gradient(90deg,var(--cf-orange),var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent;}
+  aside .sub { font-size: 12px; color: var(--muted); margin-bottom: 24px; }
+  aside nav a { display: block; padding: 8px 12px; border-radius: 6px; color: var(--text-2); font-size: 13.5px; margin-bottom: 2px; transition: background .15s, border-color .15s; border-left: 3px solid transparent;}
+  aside nav a:hover { background: var(--panel-2); color: var(--accent); text-decoration: none;}
+  aside nav a.active { background: #ecfeff; color: var(--accent); text-decoration: none; font-weight: 600; border-left-color: var(--accent);}
+  aside nav a.featured { color: var(--accent-2); font-weight: 600; }
+  aside nav a.featured:hover { color: var(--accent-2);}
+  aside nav a.featured.active { background: #f5f3ff; color: var(--accent-2); border-left-color: var(--accent-2);}
+  aside .pill { display:inline-block; font-size:10px; padding:2px 7px; border-radius:99px; background:rgba(14,116,144,0.1); color:var(--accent); margin-left:6px;}
+  aside nav a.featured .pill { background:rgba(109,40,217,0.12); color:var(--accent-2);}
+  aside .sect-label { font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; color: var(--muted); margin: 16px 0 6px 12px; text-transform: uppercase;}
+  main { padding: 48px 5vw 96px; max-width: 1680px; width: 100%;}
+  main > section > p, main > section > h3 + p, main > section > ul, main > section > ol { max-width: 1100px; }
+  .win-cell { background: #ecfdf5 !important; color: #173404 !important; font-weight: 600; position: relative; }
+  .win-cell::after { content: ' ⭐'; font-size: 10px; }
+  .matrix table th { text-align: left; }
+  .matrix table th:not(:first-child), .matrix table td:not(:first-child) { text-align: center; }
+  .cf-win { background: #ecfdf5; color: #173404; font-weight: 700; padding: 1px 5px; border-radius: 3px; }
+  h1 { font-size: 36px; line-height: 1.2; margin-bottom: 8px; letter-spacing: -0.5px;}
+  h2 { font-size: 26px; margin: 56px 0 16px; padding-bottom: 10px; border-bottom: 2px solid var(--border); letter-spacing: -0.3px;}
+  h3 { font-size: 18px; margin: 24px 0 10px; color: var(--text); }
+  h4 { font-size: 15px; margin: 14px 0 8px; color: var(--text); }
+  p { color: var(--text-2); margin-bottom: 12px; font-size: 14.5px; }
+  ul, ol { margin-left: 20px; margin-bottom: 12px; color: var(--text-2); font-size: 14.5px; }
+  li { margin-bottom: 6px; }
+  code, pre { font-family: "JetBrains Mono", Menlo, monospace; }
+  code { background: var(--panel-2); padding: 2px 6px; border-radius: 4px; font-size: 13px; color: var(--pink);}
+  pre { background: #1e293b; border: 1px solid #334155; padding: 16px 18px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; margin: 12px 0 20px; color: #e2e8f0;}
+  pre code { background: transparent; padding: 0; color: #e2e8f0;}
+  .hero { background: linear-gradient(135deg, #fff7ed 0%, #f5f3ff 100%); border: 1px solid var(--border); border-radius: 14px; padding: 32px; margin-bottom: 28px; box-shadow: var(--shadow-lg);}
+  .hero .tagline { color: var(--text-2); font-size: 15px; max-width: 800px; }
+  .badges { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 5px 12px; border-radius: 99px; background: var(--panel); border: 1px solid var(--border); color: var(--muted); box-shadow: var(--shadow);}
+  .badge.green { color: var(--green); border-color: rgba(4,120,87,0.25); background: #ecfdf5;}
+  .badge.blue { color: var(--blue); border-color: rgba(29,78,216,0.25); background: #eff6ff;}
+  .badge.orange { color: var(--orange); border-color: rgba(194,65,12,0.25); background: #fff7ed;}
+  .badge.violet { color: var(--accent-2); border-color: rgba(109,40,217,0.25); background: #f5f3ff;}
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 14px; margin: 16px 0 24px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; box-shadow: var(--shadow); transition: box-shadow .15s, transform .15s;}
+  .card:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px);}
+  .card .icon { font-size: 22px; margin-bottom: 8px;}
+  .card h4 { margin: 0 0 6px; color: var(--text); font-size: 15px;}
+  .card p { color: var(--muted); font-size: 13px; margin: 0;}
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 14px 0 22px; background: var(--panel); box-shadow: var(--shadow);}
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px;}
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border);}
+  th { background: var(--panel-2); color: var(--text-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+  tbody tr:hover { background: var(--panel-3); }
+  tbody tr:last-child td { border-bottom: none; }
+  td .vendor { font-size: 11px; color: var(--muted); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: "JetBrains Mono", monospace; white-space: nowrap; }
+  td.na { color: var(--muted); font-style: italic; font-size: 12px; }
+  .tag { display: inline-block; font-size: 10.5px; padding: 2px 7px; border-radius: 99px; background: var(--panel-2); border:1px solid var(--border); color: var(--muted); margin-left:6px;}
+  .tag.ga { color: var(--green); border-color: rgba(4,120,87,0.25); background: #ecfdf5;}
+  .tag.beta { color: var(--yellow); border-color: rgba(202,138,4,0.3); background: #fef9c3;}
+  .tag.preview { color: var(--accent-2); border-color: rgba(109,40,217,0.25); background: #f5f3ff;}
+  .tag.free { color: var(--green); border-color: rgba(4,120,87,0.25); background: #ecfdf5;}
+  .chart-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 22px; margin: 18px 0; box-shadow: var(--shadow);}
+  .chart-box h3 { margin-top: 0; font-size: 15px; color: var(--text); font-weight: 600; }
+  .matrix th:first-child, .matrix td:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; font-weight: 600;}
+  .matrix th:first-child { background: var(--panel-2); }
+  .check { color: var(--green); font-weight: bold; }
+  .cross { color: var(--red); font-weight: bold; }
+  .partial { color: var(--orange); }
+  .tabs { display: flex; gap: 4px; margin-bottom: -1px; }
+  .tab-btn { background: var(--panel); border: 1px solid var(--border); border-bottom: 1px solid transparent; padding: 7px 14px; cursor: pointer; color: var(--text-2); font-size: 12.5px; border-radius: 6px 6px 0 0; font-family: inherit;}
+  .tab-btn.active { background: #1e293b; color: #e2e8f0; border-color: #1e293b;}
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .tab-content pre { border-radius: 0 8px 8px 8px; margin-top: 0; }
+  .callout { background: #ecfeff; border-left: 3px solid var(--accent); padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 14px 0; font-size: 13.5px; color: var(--text-2); }
+  .callout.warn { background: #fff7ed; border-color: var(--orange); }
+  .callout.danger { background: #fef2f2; border-color: var(--red); }
+  .callout.good { background: #ecfdf5; border-color: var(--green); }
+  .callout strong { color: var(--text); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 24px; }
+  .stat { background: var(--panel); border:1px solid var(--border); border-radius:10px; padding:18px; box-shadow: var(--shadow);}
+  .stat .num { font-size: 26px; font-weight: 700; background: linear-gradient(90deg,var(--cf-orange),var(--accent-2)); -webkit-background-clip:text; background-clip:text; color: transparent;}
+  .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 4px;}
+  @media (max-width: 700px) { .stats { grid-template-columns: 1fr 1fr; } }
+  /* Product map (CF stack) */
+  .stack { display: grid; gap: 8px; margin: 18px 0 26px; }
+  .stack-row { display: grid; grid-template-columns: 130px 1fr; gap: 14px; align-items: stretch; padding: 14px 18px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);}
+  .stack-row .lvl { font-weight: 700; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center;}
+  .stack-row .body { font-size: 13.5px; color: var(--text-2);}
+  .stack-row .body strong { color: var(--text);}
+  .stack-row.l5 { border-left: 4px solid var(--cf-orange);}
+  .stack-row.l4 { border-left: 4px solid var(--accent);}
+  .stack-row.l3 { border-left: 4px solid var(--accent-2);}
+  .stack-row.l2 { border-left: 4px solid var(--blue);}
+  .stack-row.l1 { border-left: 4px solid var(--green);}
+  /* Verdict */
+  .verdict { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+  .verdict .v { padding: 18px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); box-shadow: var(--shadow);}
+  .verdict .v.green { border-top: 3px solid var(--green); background: linear-gradient(180deg, #ecfdf5 0%, #fff 60%);}
+  .verdict .v.yellow { border-top: 3px solid var(--yellow); background: linear-gradient(180deg, #fef9c3 0%, #fff 60%);}
+  .verdict .v.red { border-top: 3px solid var(--red); background: linear-gradient(180deg, #fef2f2 0%, #fff 60%);}
+  .verdict h4 { margin-top: 0; }
+  .verdict ul { font-size: 13.5px; margin: 8px 0 0 18px;}
+  @media (max-width: 800px) { .verdict { grid-template-columns: 1fr; } }
+  /* 解决/不解决 双列 */
+  .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0 24px;}
+  .pros-cons .col { padding: 18px 20px; border-radius: 0 10px 10px 0;}
+  .pros-cons .col.yes { background: #ecfdf5; border-left: 4px solid var(--green);}
+  .pros-cons .col.no { background: var(--panel-2); border-left: 4px solid var(--muted);}
+  .pros-cons .lbl { font-size: 13px; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.5px;}
+  .pros-cons .yes .lbl { color: var(--green); }
+  .pros-cons .no .lbl { color: var(--text-2); }
+  .pros-cons ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7;}
+  .pros-cons .no ul { color: var(--muted); }
+  @media (max-width: 800px) { .pros-cons { grid-template-columns: 1fr; } }
+  /* Footer */
+  footer { margin-top: 60px; padding-top: 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  footer a { color: var(--muted); text-decoration: underline; }
+  /* Step row */
+  .steps { display: grid; grid-template-columns: 1fr 28px 1fr 28px 1fr; gap: 8px; align-items: stretch; margin: 16px 0 24px;}
+  .step { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow);}
+  .step .lbl { font-size: 11px; font-weight: 700; color: var(--cf-orange); letter-spacing: 1px;}
+  .step .ttl { font-size: 15px; font-weight: 600; margin-top: 6px;}
+  .step .desc { font-size: 12.5px; color: var(--muted); margin-top: 4px;}
+  .step-arrow { display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 22px; font-weight: 300;}
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr; } .step-arrow { display: none; }}
+  /* Pitfall row */
+  .pit-row { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 0; padding: 14px 18px; border-bottom: 1px solid var(--border);}
+  .pit-row:last-child { border-bottom: none; }
+  .pit-row .sym { font-weight: 600; color: var(--red); font-size: 13.5px;}
+  .pit-row .csq { color: var(--text-2); font-size: 13.5px;}
+  .pit-row .fix { color: var(--green); font-size: 13.5px;}
+  .pit-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); margin: 14px 0 24px;}
+  .pit-head { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 0; padding: 12px 18px; background: var(--panel-2); font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--text-2); text-transform: uppercase; border-bottom: 1px solid var(--border); border-radius: 10px 10px 0 0;}
+  @media (max-width: 800px) { .pit-row, .pit-head { grid-template-columns: 1fr; gap: 6px;} .pit-head { display: none;}}
+  /* Sources refs */
+  .ref-group { margin: 14px 0; }
+  .ref-group h4 { color: var(--cf-orange); border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 8px; }
+  .ref-list { list-style: none; margin-left: 0; padding-left: 0; font-size: 13px;}
+  .ref-list li { padding: 4px 0; border-bottom: 1px dotted var(--border);}
+  .ref-list a { color: var(--accent); word-break: break-all;}
+  @media (max-width: 1000px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: relative; height: auto; }
+    main { padding: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="logo">Cloudflare AI 手册</div>
+  <div class="sub">2026年5月版 · 销售/伙伴版</div>
+  <nav id="nav">
+    <div class="sect-label">概览</div>
+    <a href="#intro" class="nav-link">1. 什么是 Cloudflare AI</a>
+    <a href="#tech" class="nav-link featured">2. 技术底座 <span class="pill">新增</span></a>
+    <a href="#quickstart" class="nav-link">3. 快速上手</a>
+    <div class="sect-label">产品深度</div>
+    <a href="#workers-ai" class="nav-link">4. Workers AI</a>
+    <a href="#ai-gateway" class="nav-link">5. AI Gateway</a>
+    <a href="#vectorize" class="nav-link">6. Vectorize</a>
+    <a href="#ai-search" class="nav-link">7. AI Search</a>
+    <a href="#browser-run" class="nav-link">8. Browser Run</a>
+    <a href="#agents" class="nav-link">9. Agents &amp; Sandboxes</a>
+    <div class="sect-label">对比 / 决策</div>
+    <a href="#competitors" class="nav-link featured">10. 同类竞品全景 <span class="pill">对照</span></a>
+    <a href="#decision" class="nav-link">11. 销售决策指南</a>
+    <a href="#pitfalls" class="nav-link">12. 常见陷阱</a>
+    <a href="#refs" class="nav-link">13. 官方参考来源</a>
+  </nav>
+</aside>
+<main>
+  <div class="hero">
+    <h1>Cloudflare AI 全家桶销售手册</h1>
+    <p class="tagline">面向销售 / 渠道伙伴的一份按官方文档校对的 Cloudflare AI 全景手册。覆盖 7 个核心产品（Workers AI、AI Gateway、Vectorize、AI Search、Browser Run、Agents、Sandboxes）与其同类竞品的差异，全部数据带抓取日和官方链接，价格与额度以 Cloudflare 官方页当日为准。</p>
+    <div class="badges">
+      <span class="badge orange">官方文档校对</span>
+      <span class="badge green">7 大产品全景</span>
+      <span class="badge blue">销售 / 渠道导向</span>
+      <span class="badge violet">抓取日 2026-05-19</span>
+    </div>
+  </div>
+
+  <div class="callout warn"><strong>📐 本手册数据动态性说明</strong>。Cloudflare AI 的模型目录、单价、免费额度、地区可用性、provider 列表、限额都是<strong>实时变化数据</strong>。本手册所有引用值均带<strong>抓取日期（2026-05-19）</strong>。<br><br>事实层依据严格限定为：① <a href="https://developers.cloudflare.com" target="_blank">developers.cloudflare.com</a> 官方开发者文档；② <a href="https://www.cloudflare.com" target="_blank">www.cloudflare.com</a> 产品页；③ <a href="https://blog.cloudflare.com" target="_blank">blog.cloudflare.com</a> 官方博客；④ 同类竞品厂商官方 pricing 页。第三方价格站 / 评测文章只作背景，不进入事实层。手册末尾「<a href="#refs">官方参考来源</a>」列出全部一手出处。<br><br>客户实际报价请以 Cloudflare 销售团队 / 当日官方页面为准；本手册价格示例仅用于销售内训。</div>
+
+  <!-- 1. INTRO -->
+  <section id="intro">
+    <h2>1. 什么是 Cloudflare AI</h2>
+    <p>Cloudflare AI <strong>不是单一产品</strong>，而是 Cloudflare 开发者平台上 7 个相互独立、可组合的 AI 产品组成的全家桶。它的卖点不是"一个最强模型"，而是<strong>在同一张全球网络、同一个账户、同一份账单下，把 AI 应用所需的推理、网关、向量库、RAG、浏览器自动化、Agent 运行时、代码沙箱全部覆盖齐</strong>。</p>
+
+    <div class="stats">
+      <div class="stat"><div class="num">7</div><div class="lbl">独立但可组合的 AI 产品</div></div>
+      <div class="stat"><div class="num">50+</div><div class="lbl">Workers AI 一方托管开源模型</div></div>
+      <div class="stat"><div class="num">20+</div><div class="lbl">AI Gateway 接入的 provider</div></div>
+      <div class="stat"><div class="num">数百</div><div class="lbl">Cloudflare 全球节点城市</div></div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted); margin-top: -10px;">抓取日 2026-05-19 · 数据以 <a href="https://developers.cloudflare.com/workers-ai/" target="_blank">workers-ai 首页</a>、<a href="https://developers.cloudflare.com/ai-gateway/" target="_blank">ai-gateway 首页</a>、<a href="https://www.cloudflare.com/network/" target="_blank">www.cloudflare.com/network</a> 当日为准</p>
+
+    <h3>Cloudflare AI 全家桶速记</h3>
+    <div class="stack">
+      <div class="stack-row l5">
+        <div class="lvl">Inference</div>
+        <div class="body"><strong>Workers AI</strong> — Cloudflare 自有 Serverless GPU 推理平台，目录里 <strong>50+ 开源模型</strong>（Llama / Mistral / Whisper / FLUX / Qwen / DeepSeek 等），统一以 <code>@cf/...</code> 调用，按 Neurons 计费。<a href="https://developers.cloudflare.com/workers-ai/" target="_blank">官方文档 ↗</a></div>
+      </div>
+      <div class="stack-row l5">
+        <div class="lvl">Gateway</div>
+        <div class="body"><strong>AI Gateway</strong> — 反向代理 / 治理网关，统一接入 OpenAI / Anthropic / Google / Mistral / Groq / Together 等 20+ provider，提供缓存、限流、路由、可观测、Guardrails、Unified Billing。<a href="https://developers.cloudflare.com/ai-gateway/" target="_blank">官方文档 ↗</a></div>
+      </div>
+      <div class="stack-row l4">
+        <div class="lvl">Memory</div>
+        <div class="body"><strong>Vectorize</strong> — Cloudflare 全球分布式向量数据库，BYO embedding，按 stored + queried 维度计费，单索引上限 10M 向量。<a href="https://developers.cloudflare.com/vectorize/" target="_blank">官方文档 ↗</a></div>
+      </div>
+      <div class="stack-row l4">
+        <div class="lvl">RAG</div>
+        <div class="body"><strong>AI Search</strong> <span class="tag beta">open beta</span> — 托管端到端 RAG（前身 AutoRAG），数据源 → 切块 → embedding → 索引 → 检索 → 生成一站式，目前公测免费，底层 Workers AI / AI Gateway 分别计费。<a href="https://developers.cloudflare.com/ai-search/" target="_blank">官方文档 ↗</a></div>
+      </div>
+      <div class="stack-row l3">
+        <div class="lvl">Browser</div>
+        <div class="body"><strong>Browser Run</strong> <span class="tag ga">GA</span> — Serverless 无头浏览器（前 Browser Rendering），给 agent 一双"网页之手"，支持 Puppeteer / Playwright，按 browser-hour + 并发计费。<a href="https://developers.cloudflare.com/browser-rendering/" target="_blank">官方文档 ↗</a></div>
+      </div>
+      <div class="stack-row l3">
+        <div class="lvl">Agent</div>
+        <div class="body"><strong>Agents 平台 + Agent Memory</strong> <span class="tag preview">memory: private beta</span> — 在 Cloudflare Workers 上跑 agent 的全栈框架，每个 agent 实例 = 一个 Durable Object（自带 SQLite、定时器、WebSocket、强一致）。<a href="https://developers.cloudflare.com/agents/" target="_blank">官方文档 ↗</a></div>
+      </div>
+      <div class="stack-row l3">
+        <div class="lvl">Sandbox</div>
+        <div class="body"><strong>Sandboxes</strong> <span class="tag ga">GA</span> — 让 agent 安全执行 LLM 生成代码的隔离 Linux 容器（基于 Cloudflare Containers），按 active CPU 秒计费。<a href="https://developers.cloudflare.com/sandbox/" target="_blank">官方文档 ↗</a></div>
+      </div>
+    </div>
+
+    <h3>它解决 / 不解决什么</h3>
+    <div class="pros-cons">
+      <div class="col yes">
+        <div class="lbl">✓ 适合的场景</div>
+        <ul>
+          <li><strong>边缘 + AI 一体</strong> — 用户接入、业务逻辑、模型推理跑在同一节点</li>
+          <li><strong>多 vendor 治理</strong> — AI Gateway 给所有 LLM 调用做缓存、限流、回退、统一审计</li>
+          <li><strong>开源模型 + 全球低延迟</strong> — Workers AI 把 Llama / Mistral / Whisper 等托管在边缘 GPU</li>
+          <li><strong>端到端 RAG / Agent 全栈</strong> — Vectorize / AI Search / Agents / Sandboxes 同账户拼装</li>
+          <li><strong>合规与数据驻留</strong> — D1 已纳入 SOC 2 + ISO 27001，Workers AI 不用客户数据训练</li>
+        </ul>
+      </div>
+      <div class="col no">
+        <div class="lbl">✗ 不适合 / 需评估</div>
+        <ul>
+          <li><strong>需要 OpenAI / Anthropic 闭源模型</strong> — Workers AI 本身没有，应走 AI Gateway 路由</li>
+          <li><strong>自带私有微调权重 / 长期独占 GPU</strong> — 默认目录没有，需联系 Custom Requirements</li>
+          <li><strong>超大向量维度</strong> — Vectorize 上限 1,536 维（OpenAI <code>text-embedding-3-large</code> 全维 3,072 不适用）</li>
+          <li><strong>语义缓存 / streaming Guardrails</strong> — AI Gateway 目前缓存是 exact-match；Guardrails 不支持 streaming</li>
+          <li><strong>大批量离线推理 pipeline</strong> — Workers AI 是按 rpm 限速的 serverless，非批处理优先</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>❓ 销售常被问的 4 个问题</h3>
+    <div class="cards" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="card"><div class="icon">🌐</div><h4>跟 OpenAI 是竞争还是合作？</h4><p>都有。Workers AI 跑开源模型与 OpenAI 自家闭源直接形成替代；AI Gateway 又把 OpenAI 作为支持的 20+ provider 之一。</p></div>
+      <div class="card"><div class="icon">💳</div><h4>到底怎么收钱？</h4><p>每个产品独立计费：Workers AI 按 Neurons、AI Gateway 核心功能免费、Vectorize 按维度、Browser Run 按 browser-hour、Sandboxes 按 active CPU 秒。</p></div>
+      <div class="card"><div class="icon">🔒</div><h4>客户数据会被训练吗？</h4><p>不会。Workers AI 官方政策原文：<em>"does not use your Customer Content to train any AI models ... unless we received your explicit consent."</em></p></div>
+      <div class="card"><div class="icon">🆓</div><h4>有免费 tier 吗？</h4><p>有。Workers Free 自带 10K Neurons/日；Vectorize 30M queried + 5M stored 维度/月；AI Gateway 核心特性免费；AI Search 公测期免费。</p></div>
+    </div>
+    <div class="callout"><strong>一句话定位：</strong>Cloudflare AI 卖的不是"最强模型"，而是<strong>"AI 应用所需的全套底层 + 一个全球网络 + 一张账单"</strong>。对客户来说，单点产品可能不是头部，但纵向集成度（state / inference / gateway / RAG / browser / sandbox 同账户）在公开市场上罕见。</div>
+  </section>
+
+  <!-- 2. TECH STACK -->
+  <section id="tech">
+    <h2>2. 技术底座 <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— 为什么 Cloudflare 的 AI 更近用户、更省心、更安全</span></h2>
+    <p>这一章是给销售/伙伴的"<strong>背后是什么撑起来的</strong>"速记。客户问"你们凭什么比 AWS / Azure 在边缘 AI 上更好用"时，可以直接引用这 5 层。</p>
+
+    <h3>5 层架构速记</h3>
+    <div class="stack">
+      <div class="stack-row l1">
+        <div class="lvl">L1 · Edge 网络</div>
+        <div class="body"><strong>全球 Anycast + DDoS + WAF + Bot Mgmt + Zero Trust</strong>。所有 AI 产品都跑在同一张网。官方表述："data centers in <strong>hundreds of cities</strong> worldwide"（具体节点 / 国家数请以 <a href="https://www.cloudflare.com/network/" target="_blank">cloudflare.com/network ↗</a> 当日为准）。<br><span style="color: var(--muted); font-size: 12px;">销售意义：用户接入 → TLS 终结 → WAF → Worker → 模型推理 几乎不跨网，少一跳就少一份延迟和故障面。</span></div>
+      </div>
+      <div class="stack-row l2">
+        <div class="lvl">L2 · Workers Runtime</div>
+        <div class="body"><strong>V8 isolate 执行环境</strong>。Cloudflare 官方文档原文：<em>"This model eliminates the cold starts of the virtual machine model"</em>、<em>"start around a hundred times faster than a Node process on a container or virtual machine"</em>。<a href="https://developers.cloudflare.com/workers/reference/how-workers-works/" target="_blank">官方原文 ↗</a><br><span style="color: var(--muted); font-size: 12px;">销售意义：LLM 调用本身就要等几百毫秒到几秒，再叠加容器冷启动很糟糕；isolate 让这条路径几乎不付额外冷启动税。</span></div>
+      </div>
+      <div class="stack-row l3">
+        <div class="lvl">L3 · 状态 / 长任务</div>
+        <div class="body"><strong>Durable Objects（自带 SQLite，强一致单实例）+ Containers（完整 Linux）+ Workflows（持久执行）</strong>。每个 DO 实例 = Agents 平台的一个 agent，自带 SQLite / WebSocket / 定时器，空闲不计费、被请求才唤醒（actor model）。SQLite 存储已 GA。<a href="https://developers.cloudflare.com/durable-objects/" target="_blank">官方文档 ↗</a><br><span style="color: var(--muted); font-size: 12px;">销售意义：不用再自己拼 Redis + Postgres + Bull + WebSocket 服务器四件套来做"有记忆的 agent"。</span></div>
+      </div>
+      <div class="stack-row l4">
+        <div class="lvl">L4 · 存储与异步</div>
+        <div class="body"><strong>R2（S3 兼容，零 egress 费）· D1（serverless SQLite）· KV（低延迟全球缓存）· Queues（at-least-once 投递）· Vectorize（向量）</strong>。R2 官方原文：<em>"no egress fees"</em>、<em>"strongly consistent"</em>。<a href="https://developers.cloudflare.com/r2/how-r2-works/" target="_blank">R2 文档 ↗</a><br><span style="color: var(--muted); font-size: 12px;">销售意义：训练 / RAG / 用户上传 / 模型产物放 R2 不收 egress；典型客户从 S3 迁过来仅这一项就能省大笔流量费。</span></div>
+      </div>
+      <div class="stack-row l5">
+        <div class="lvl">L5 · AI 模型与网关</div>
+        <div class="body"><strong>Workers AI（自有 Serverless GPU + 50+ 开源模型）· AI Gateway（多 vendor 统一入口、可观测、缓存、Guardrails、Unified Billing）· AI Search（端到端 RAG）</strong>。AI Gateway 官方原文：缓存可让重复请求<em>"reducing latency by up to 90%"</em>。<a href="https://developers.cloudflare.com/ai-gateway/features/caching/" target="_blank">AI Gateway 缓存 ↗</a><br><span style="color: var(--muted); font-size: 12px;">销售意义：客户不必在 N 个 vendor 的 dashboard 里来回切，所有 AI 调用都有一份审计 + 一份账单。</span></div>
+      </div>
+    </div>
+
+    <h3>给销售的 5 条事实型话术</h3>
+    <div class="cards" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+      <div class="card"><div class="icon">🌍</div><h4>同一张网做完所有事</h4><p>从 TLS 终结、WAF、缓存到 Worker 业务逻辑、向量检索、模型推理，全部跑在同构节点里。少一跳就少一份延迟和故障面。</p></div>
+      <div class="card"><div class="icon">⚡</div><h4>isolate 替代容器</h4><p>官方文档原文：消除了 VM 模型的冷启动；启动比 Node 容器快约 100×、内存少一个数量级。</p></div>
+      <div class="card"><div class="icon">🧠</div><h4>Agent 不再拼三件套</h4><p>Durable Objects = 状态 + SQLite + 调度 + WebSocket。空闲不计费、被请求才唤醒。Agents SDK / Workflows 直接构建其上。</p></div>
+      <div class="card"><div class="icon">💸</div><h4>R2 零 egress + 不训练你</h4><p>R2 出网不收钱（官方原文 "no egress fees"）；Workers AI 明确"不用客户内容训练模型"。</p></div>
+      <div class="card"><div class="icon">📜</div><h4>合规与本地化是底座</h4><p>D1 默认 SOC 2 + ISO 27001 范围；Regional Services 可按 EU / 日本 / 印度 / 韩国 / FedRAMP 等维度锁定数据中心。</p></div>
+    </div>
+
+    <h3>底层产品速查表</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>组件</th><th>定位</th><th>在 AI 场景的角色</th><th>官方文档</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Workers</strong></td><td>V8 isolate Serverless</td><td>所有 AI 应用的胶水层与入口</td><td><a href="https://developers.cloudflare.com/workers/" target="_blank">workers ↗</a></td></tr>
+          <tr><td><strong>Durable Objects</strong></td><td>有状态单实例 + SQLite</td><td>Agent / 协作文档 / chat 会话 = 一个 DO</td><td><a href="https://developers.cloudflare.com/durable-objects/" target="_blank">durable-objects ↗</a></td></tr>
+          <tr><td><strong>Containers</strong></td><td>完整 Linux 容器，按需启动</td><td>Sandbox / 长任务 / 自定义运行时</td><td><a href="https://developers.cloudflare.com/containers/" target="_blank">containers ↗</a></td></tr>
+          <tr><td><strong>R2</strong></td><td>S3 兼容对象存储，零 egress</td><td>训练数据 / RAG 源文档 / 用户上传 / 模型产物</td><td><a href="https://developers.cloudflare.com/r2/" target="_blank">r2 ↗</a></td></tr>
+          <tr><td><strong>D1</strong></td><td>Serverless SQLite</td><td>应用元数据 / 用户表 / Agent 配置</td><td><a href="https://developers.cloudflare.com/d1/" target="_blank">d1 ↗</a></td></tr>
+          <tr><td><strong>KV</strong></td><td>全球低延迟键值</td><td>API key / 模型配置 / session / 提示模板</td><td><a href="https://developers.cloudflare.com/kv/" target="_blank">kv ↗</a></td></tr>
+          <tr><td><strong>Queues</strong></td><td>At-least-once 消息队列</td><td>异步 RAG 索引 / 批推理 / Webhook 解耦</td><td><a href="https://developers.cloudflare.com/queues/" target="_blank">queues ↗</a></td></tr>
+          <tr><td><strong>Workflows</strong></td><td>可重放的持久执行</td><td>多步骤 AI pipeline / 长任务编排</td><td><a href="https://developers.cloudflare.com/workflows/" target="_blank">workflows ↗</a></td></tr>
+          <tr><td><strong>Zero Trust</strong></td><td>Access / Gateway / WARP / Tunnel</td><td>把内网 RAG / 私有数据源安全接给 Worker</td><td><a href="https://developers.cloudflare.com/cloudflare-one/" target="_blank">cloudflare-one ↗</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout good"><strong>📌 销售小结：</strong>客户问"你们 AI 跟 AWS Bedrock / Azure OpenAI 有什么本质不同"——核心回答永远落到 <span class="cf-win">"我们 AI 跑在 CDN 节点上"</span>。这意味着：① 用户就近接入、推理也就近；② 已经用 Cloudflare 做 DDoS / WAF 的客户加 AI 几乎不引入新的网络复杂度；③ 一个账户、一份账单、一份合规白皮书覆盖整条链路。</div>
+  </section>
+
+  <!-- 3. QUICKSTART -->
+  <section id="quickstart">
+    <h2>3. 快速上手（5 分钟）</h2>
+    <p>三步从零到第一次成功调用一个 Cloudflare AI 产品。下面以最常见的"Workers AI 调 Llama 3.1"为例。</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="lbl">STEP 1</div>
+        <div class="ttl">注册 + 拿 API Token</div>
+        <div class="desc"><code>dash.cloudflare.com</code> → My Profile → API Tokens → 创建带 "Workers AI" 权限的 Token，记下 <code>ACCOUNT_ID</code> 与 <code>API_TOKEN</code>。</div>
+      </div>
+      <div class="step-arrow">→</div>
+      <div class="step">
+        <div class="lbl">STEP 2</div>
+        <div class="ttl">选模型 + 调 REST API</div>
+        <div class="desc">浏览 <a href="https://developers.cloudflare.com/workers-ai/models/" target="_blank">模型目录 ↗</a>，挑一个 <code>@cf/...</code> 模型，<code>curl</code> 或 fetch 直接调用。免费 <strong>10K Neurons/日</strong> 起步。</div>
+      </div>
+      <div class="step-arrow">→</div>
+      <div class="step">
+        <div class="lbl">STEP 3</div>
+        <div class="ttl">叠 AI Gateway（可选）</div>
+        <div class="desc">在 Dashboard → AI → AI Gateway 创建 Gateway，把请求 URL 路径换成 <code>/ai-gateway/&lt;gw-id&gt;/workers-ai/...</code>，立刻获得缓存 / 限流 / 日志 / 重试。</div>
+      </div>
+    </div>
+
+    <h3>多语言代码示例</h3>
+    <div class="tab-group">
+      <div class="tabs">
+        <button class="tab-btn active" data-target="qs-curl">curl</button>
+        <button class="tab-btn" data-target="qs-node">Node.js (OpenAI SDK)</button>
+        <button class="tab-btn" data-target="qs-worker">Workers binding</button>
+        <button class="tab-btn" data-target="qs-py">Python</button>
+      </div>
+      <div id="qs-curl" class="tab-content active">
+<pre><code>curl https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/ai/run/@cf/meta/llama-3.1-8b-instruct \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "messages": [
+      {"role": "system", "content": "You are a helpful assistant."},
+      {"role": "user",   "content": "用一句话介绍 Cloudflare Workers AI。"}
+    ]
+  }'</code></pre>
+      </div>
+      <div id="qs-node" class="tab-content">
+<pre><code>import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.CF_API_TOKEN,
+  baseURL: `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/v1`
+});
+
+const r = await client.chat.completions.create({
+  model: "@cf/meta/llama-3.1-8b-instruct",
+  messages: [{ role: "user", content: "Hello from Workers AI" }]
+});
+console.log(r.choices[0].message.content);</code></pre>
+      </div>
+      <div id="qs-worker" class="tab-content">
+<pre><code>// wrangler.toml
+// [ai]
+// binding = "AI"
+
+export default {
+  async fetch(request, env) {
+    const r = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+      messages: [{ role: "user", content: "Hello from Worker" }]
+    });
+    return Response.json(r);
+  }
+};</code></pre>
+      </div>
+      <div id="qs-py" class="tab-content">
+<pre><code>import os, requests
+
+resp = requests.post(
+    f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CF_ACCOUNT_ID']}/ai/run/@cf/meta/llama-3.1-8b-instruct",
+    headers={"Authorization": f"Bearer {os.environ['CF_API_TOKEN']}"},
+    json={"messages": [{"role": "user", "content": "Hello"}]}
+)
+print(resp.json())</code></pre>
+      </div>
+    </div>
+
+    <div class="callout"><strong>💡 OpenAI SDK 兼容：</strong>Workers AI 提供 <code>/v1/chat/completions</code> 与 <code>/v1/embeddings</code> 两个 OpenAI 兼容端点。把 OpenAI SDK 的 <code>baseURL</code> 改为 <code>https://api.cloudflare.com/client/v4/accounts/&lt;id&gt;/ai/v1</code>、<code>model</code> 改为 <code>@cf/...</code>，其它代码不动。<a href="https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/" target="_blank">官方文档 ↗</a></div>
+  </section>
+
+  <!-- 4. WORKERS AI -->
+  <section id="workers-ai">
+    <h2>4. Workers AI <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— Cloudflare 自有 Serverless GPU 推理</span></h2>
+    <p>Workers AI 是 Cloudflare 自家的 <strong>Serverless GPU 推理平台</strong>，让开发者在 Cloudflare 全球网络上直接调用一组精选开源模型，无需自管 GPU 集群。官方文档定位：<em>"run AI models in a serverless way, without having to worry about scaling, maintaining, or paying for unused infrastructure."</em> 已 Generally Available。</p>
+
+    <div class="stats">
+      <div class="stat"><div class="num">50+</div><div class="lbl">一方托管开源模型</div></div>
+      <div class="stat"><div class="num">$0.011</div><div class="lbl">每 1,000 Neurons</div></div>
+      <div class="stat"><div class="num">10K</div><div class="lbl">每日免费 Neurons（UTC 0:00 重置）</div></div>
+      <div class="stat"><div class="num">11+</div><div class="lbl">任务类型（LLM / 图像 / 语音 / 翻译...）</div></div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted); margin-top: -10px;">抓取日 2026-05-19 · 数据：<a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">workers-ai pricing ↗</a> · <a href="https://developers.cloudflare.com/workers-ai/models/" target="_blank">模型目录 ↗</a></p>
+
+    <h3>核心特性</h3>
+    <div class="cards">
+      <div class="card"><div class="icon">⚡</div><h4>Serverless GPU</h4><p>无需自己租 / 管 / 扩 GPU；按 Neurons 计费，闲置不付钱。</p></div>
+      <div class="card"><div class="icon">📦</div><h4>50+ 开源模型</h4><p>Llama / Mistral / Qwen / DeepSeek / Whisper / FLUX / Stable Diffusion / BGE 等，统一 <code>@cf/...</code> 命名。</p></div>
+      <div class="card"><div class="icon">🤝</div><h4>OpenAI 兼容</h4><p><code>/v1/chat/completions</code>、<code>/v1/embeddings</code>，OpenAI SDK 改 baseURL 即用。</p></div>
+      <div class="card"><div class="icon">🧩</div><h4>Workers 原生绑定</h4><p>Worker 内 <code>env.AI.run(...)</code> 直调；与 AI Gateway / Vectorize / R2 同账户协同。</p></div>
+      <div class="card"><div class="icon">🌐</div><h4>合作伙伴模型</h4><p>目录已纳入 Deepgram、Leonardo、Black Forest Labs、Google、Moonshot AI 等伙伴模型。</p></div>
+      <div class="card"><div class="icon">🛠️</div><h4>能力标签</h4><p>LoRA / Function calling / Vision / Reasoning / Batch / Real-time / WebSocket（按模型）。</p></div>
+      <div class="card"><div class="icon">🔒</div><h4>数据不训练</h4><p>官方原文：<em>"does not use your Customer Content to train any AI models"</em>，租户间不共享。</p></div>
+      <div class="card"><div class="icon">🆓</div><h4>每日免费额度</h4><p>10,000 Neurons / 天（Workers Free 与 Workers Paid 都含），UTC 00:00 重置。</p></div>
+    </div>
+
+    <h3>计费模型（抓取日 2026-05-19）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>项目</th><th>金额 / 限额</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Neuron 单价</strong></td><td class="num">$0.011 / 1K Neurons</td><td>1M Neurons = $11.00 · 不同模型按 GPU 计算消耗折算为 Neurons</td></tr>
+          <tr><td>每日免费额度</td><td class="num">10,000 Neurons / day</td><td>Workers Free 与 Workers Paid 都含；UTC 00:00 重置</td></tr>
+          <tr><td>付费起点</td><td>Workers Paid（$5/月）</td><td>超过每日 10K Neurons 必须升级到 Workers Paid</td></tr>
+          <tr><td>示例：<code>@cf/baai/bge-reranker-base</code></td><td class="num">$0.003 / M input tokens</td><td>283 neurons / M input tokens</td></tr>
+          <tr><td>示例：<code>@cf/huggingface/distilbert-sst-2-int8</code></td><td class="num">$0.026 / M input tokens</td><td>2,394 neurons / M input tokens · 情感分类</td></tr>
+          <tr><td>示例：<code>@cf/meta/m2m100-1.2b</code></td><td class="num">$0.342 / M tokens（input or output）</td><td>31,050 neurons each · 机器翻译</td></tr>
+          <tr><td>示例：<code>@cf/microsoft/resnet-50</code></td><td class="num">$2.51 / M images</td><td>228,055 neurons / M images · 图像分类</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">完整 LLM 模型 token 价目随模型更新，销售引用前请到 <a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">官方 pricing 页 ↗</a> 复核当日数字。</p>
+
+    <h3>模型目录速记（部分代表模型，抓取日 2026-05-19）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>类别</th><th>代表模型 ID</th><th>用途</th></tr></thead>
+        <tbody>
+          <tr><td>LLM 通用</td><td><code>@cf/meta/llama-3.1-8b-instruct</code></td><td>Meta Llama 3.1 8B 指令，REST API 默认示例</td></tr>
+          <tr><td>LLM 低成本</td><td><code>@cf/meta/llama-3.1-8b-instruct-fp8</code> / <code>-awq</code></td><td>FP8 / int4 量化版本</td></tr>
+          <tr><td>LLM 长上下文</td><td><code>@cf/moonshotai/kimi-k2.6</code></td><td>262.1k 上下文，多轮工具调用，Vision</td></tr>
+          <tr><td>LLM 中文</td><td><code>@cf/qwen/qwen3-30b-a3b-fp8</code></td><td>阿里 Qwen3-30B MoE，激活 3B</td></tr>
+          <tr><td>Embedding</td><td><code>@cf/baai/bge-large-en-v1.5</code>（1024 维）/ <code>bge-m3</code></td><td>BAAI 经典；RAG / 语义搜索</td></tr>
+          <tr><td>Embedding 轻量</td><td><code>@cf/google/embeddinggemma-300m</code></td><td>768 维 · 512 token · 低延迟</td></tr>
+          <tr><td>语音 ASR</td><td><code>@cf/openai/whisper-large-v3-turbo</code>、<code>@cf/deepgram/nova-3</code></td><td>语音转文字、翻译</td></tr>
+          <tr><td>语音 TTS</td><td><code>@cf/deepgram/aura-1</code>、<code>@cf/myshell/melotts</code></td><td>多语言文字转语音</td></tr>
+          <tr><td>文生图</td><td><code>@cf/black-forest-labs/flux-2-dev</code>、<code>@cf/leonardo/lucid-origin</code></td><td>FLUX.2 / Leonardo Lucid Origin</td></tr>
+          <tr><td>图像分类</td><td><code>@cf/microsoft/resnet-50</code></td><td>ResNet-50 经典 baseline</td></tr>
+          <tr><td>目标检测</td><td><code>@cf/meta/detr-resnet-50</code></td><td>DETR + ResNet-50</td></tr>
+          <tr><td>翻译</td><td><code>@cf/meta/m2m100-1.2b</code>、<code>@cf/ai4bharat/indictrans2-en-indic-1B</code></td><td>多语 / 印度语种</td></tr>
+          <tr><td>摘要</td><td><code>@cf/facebook/bart-large-cnn</code></td><td>BART CNN finetune</td></tr>
+          <tr><td>重排序</td><td><code>@cf/baai/bge-reranker-base</code></td><td>RAG 重排</td></tr>
+          <tr><td>实时语音</td><td><code>@cf/pipecat-ai/smart-turn-v2</code></td><td>对话轮次检测</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>典型客户场景（销售视角）</h3>
+    <div class="cards">
+      <div class="card"><div class="icon">💬</div><h4>全球低延迟客服 bot</h4><p>Workers 接入用户 → Llama 3.1 / Kimi K2.6 → AI Gateway 缓存 / 限流。按需付费，覆盖全球。</p></div>
+      <div class="card"><div class="icon">📚</div><h4>内部 RAG 知识库</h4><p>BGE embedding + Vectorize + R2 文档 + Llama 生成；或直接用 AI Search 端到端开箱即用。</p></div>
+      <div class="card"><div class="icon">🎨</div><h4>电商配图 / 营销素材</h4><p>FLUX.2、Leonardo Lucid Origin、SDXL-Lightning 按图片计费，无 GPU 闲置成本。</p></div>
+      <div class="card"><div class="icon">🎙️</div><h4>多语音客服 / 字幕</h4><p>Whisper-v3-turbo ASR + Deepgram Aura TTS + smart-turn-v2 轮次检测组合。</p></div>
+      <div class="card"><div class="icon">📊</div><h4>轻量 NLP 后台</h4><p>distilbert 情感、bart-large-cnn 摘要、m2m100 翻译——单价美分级，适合 PoC 与高频小任务。</p></div>
+      <div class="card"><div class="icon">🤖</div><h4>Agent 工具调用</h4><p>支持 Function calling 的 LLM + Workers AI binding + Durable Objects 状态，搭起 agent loop。</p></div>
+    </div>
+
+    <div class="callout warn"><strong>⚠️ 销售边界提示：</strong>客户如果点名要 <strong>OpenAI GPT / Anthropic Claude / Gemini</strong> 等闭源模型，应该走 <a href="#ai-gateway">AI Gateway 路由</a>，<strong>不是</strong> Workers AI 自托管（Workers AI 目录里没有闭源旗舰）。客户如果要"私有微调模型 + 独占 GPU"，需走 <a href="https://forms.gle/axnnpGDb6xrmR31T6" target="_blank">Custom Requirements Form ↗</a> 联系 Cloudflare 销售。</div>
+  </section>
+
+  <!-- 5. AI GATEWAY -->
+  <section id="ai-gateway">
+    <h2>5. AI Gateway <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— 多 vendor LLM 治理网关</span></h2>
+    <p>AI Gateway 是 Cloudflare 提供的 <strong>AI 反向代理 / 治理网关</strong>。它本身<strong>不跑模型</strong>，而是站在"调用方应用"和"上游推理服务"之间，统一做 analytics、caching、rate limit、routing、guardrails、unified billing。一个 Gateway 可同时管理 OpenAI、Anthropic、Gemini、Workers AI 等 20+ provider。</p>
+
+    <div class="callout danger"><strong>🚨 概念边界（最容易翻车）：</strong>AI Gateway ≠ Workers AI。Workers AI 是模型；AI Gateway 是代理。<span class="cf-win">两者可一起用：调用方 → AI Gateway → Workers AI 或第三方 provider。</span></div>
+
+    <div class="stats">
+      <div class="stat"><div class="num">20+</div><div class="lbl">支持的 provider</div></div>
+      <div class="stat"><div class="num">免费</div><div class="lbl">核心功能（analytics / cache / rate limit）</div></div>
+      <div class="stat"><div class="num">5%</div><div class="lbl">Unified Billing 充值手续费</div></div>
+      <div class="stat"><div class="num">~90%</div><div class="lbl">缓存命中可减少的延迟（官方口径）</div></div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted); margin-top: -10px;">抓取日 2026-05-19 · 数据：<a href="https://developers.cloudflare.com/ai-gateway/reference/pricing/" target="_blank">ai-gateway pricing ↗</a> · <a href="https://developers.cloudflare.com/ai-gateway/features/caching/" target="_blank">caching ↗</a></p>
+
+    <h3>核心特性</h3>
+    <div class="cards">
+      <div class="card"><div class="icon">📊</div><h4>Analytics</h4><p>Dashboard 显示 requests / token usage / 估算 cost / errors / cached responses；GraphQL 查询。<br><span style="font-size: 11px; color: var(--muted);">注意：cost 是估算，以 vendor 账单为准</span></p></div>
+      <div class="card"><div class="icon">💾</div><h4>Caching</h4><p><strong>Response cache</strong>（整请求-响应，<strong>不是 prompt cache</strong>）。Cache key = provider + endpoint + model + auth + body 的 SHA-256。当前 exact-match。</p></div>
+      <div class="card"><div class="icon">🔀</div><h4>Dynamic Routing</h4><p>可视化路由：Conditional / Percentage / Model / Rate Limit / Budget Limit 节点；支持按 metadata 分支、A/B 切分、超额 fallback、版本化与一键回滚。</p></div>
+      <div class="card"><div class="icon">💳</div><h4>Unified Billing</h4><p>用 Cloudflare credits 代付多 vendor。<strong>充值有 5% 手续费</strong>（官方原文）；inference 价 passed through with no markup。</p></div>
+      <div class="card"><div class="icon">🔑</div><h4>BYOK</h4><p>用户自带 vendor key，存入 Cloudflare Secrets Store；请求带 secret reference（如 <code>cf-aig-authorization</code>）。vendor 处直接出账，CF 不收手续费。</p></div>
+      <div class="card"><div class="icon">🛡️</div><h4>Guardrails</h4><p>实时审核 prompt / response，用 <code>@cf/meta/llama-guard-3-8b</code>。可 flag / block。按 Workers AI token 计费。<strong>不支持 streaming</strong>，约 +500ms 延迟。</p></div>
+      <div class="card"><div class="icon">🚦</div><h4>Rate Limiting</h4><p>按 gateway / per-request；sliding / fixed window 两种 technique。可按 key / user / cost 设配额。</p></div>
+      <div class="card"><div class="icon">📤</div><h4>Logpush + DLP</h4><p>加密导出日志到 R2 / S3 等（Workers Paid only，10M req/月含，超出 $0.05/M）。DLP 所有 plan 免费，与 Cloudflare One DLP 共享 profile。</p></div>
+    </div>
+
+    <h3>BYOK vs Unified Billing — 关键区别</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>BYOK（自带 Key）</th><th>Unified Billing</th></tr></thead>
+        <tbody>
+          <tr><td>谁出钱给 vendor</td><td>用户在 OpenAI / Anthropic 自己的账户付</td><td>Cloudflare 用 CF credits 代付</td></tr>
+          <tr><td>是否需要 vendor key</td><td>用户提供（存进 Secrets Store）</td><td class="win-cell">不需要</td></tr>
+          <tr><td>Cloudflare 是否抽成</td><td class="win-cell">官方文档未提加价</td><td>充值收 <strong>5% 手续费</strong>（$100 充值 = $105 扣款）<br>inference per-token <strong>passed through</strong></td></tr>
+          <tr><td>计费入口</td><td>vendor 各自账单</td><td class="win-cell">单一 Cloudflare 发票</td></tr>
+          <tr><td>适用场景</td><td>已有 vendor 关系 / 谈过折扣 / 多账号合规</td><td>不想管 N 个 vendor 账户、追求一张账单</td></tr>
+          <tr><td>Workers AI 走 AIG</td><td colspan="2" style="text-align: center;">两种模式都按 <strong>Workers AI</strong> 计费，<strong>不</strong>走 Unified Billing</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">抓取日 2026-05-19 · <a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank">Unified Billing 官方文档 ↗</a> · <a href="https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/" target="_blank">BYOK 官方文档 ↗</a></p>
+
+    <h3>支持的 Provider（抓取日 2026-05-19，部分清单）</h3>
+    <div class="cards" style="grid-template-columns: repeat(auto-fit, minmax(140px,1fr));">
+      <div class="card" style="text-align: center; padding: 10px;"><strong>OpenAI</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Anthropic</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Google AI Studio</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Google Vertex AI</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Azure OpenAI</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Workers AI</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Mistral</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Groq</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Together AI</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Cohere</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>DeepSeek</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Perplexity</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Replicate</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>HuggingFace</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Grok / xAI</strong></div>
+      <div class="card" style="text-align: center; padding: 10px;"><strong>Custom (OpenAI 兼容)</strong></div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">完整最新 provider 列表以 <a href="https://developers.cloudflare.com/ai-gateway/usage/providers/" target="_blank">官方页 ↗</a> 当日为准。</p>
+
+    <h3>5 个典型销售场景</h3>
+    <ol style="font-size: 14.5px; line-height: 1.8;">
+      <li><strong>多 provider 容灾切换 / 高可用</strong> — OpenAI 抖动时自动 fallback 到 Anthropic 或 Workers AI。Dynamic Routing 的 Model 节点 + auto-retry。</li>
+      <li><strong>AI 成本治理 + 配额</strong> — 给每个 team / customer 设 budget limit（按 metadata），超额转 fallback 或降级模型；caching 减少重复 prompt 的 token 花费。</li>
+      <li><strong>统一审计 / 合规</strong> — 一套 logs 覆盖所有 vendor 调用，配合 DLP（PII / Financial / Social ID）与 Guardrails（hazard 分类）满足审计；Logpush 落到客户自家 R2 / S3。</li>
+      <li><strong>多租户 SaaS 计费</strong> — Custom metadata 打 <code>tenantId</code>，Analytics + GraphQL 按租户出账。</li>
+      <li><strong>一张账单 / 简化采购</strong> — Unified Billing 让财务只对 Cloudflare 一家，适合 PoC、demo、AI agent 团队。<strong>务必解释 5% 手续费</strong>。</li>
+    </ol>
+
+    <div class="callout warn"><strong>⚠️ 限制提醒：</strong>① Cache 是 exact-match，开放式 chat 命中率低（语义缓存官方"plan on adding"）；② Guardrails 不支持 streaming，仅 8 种语言；③ Logpush 仅 Workers Paid；④ Universal Endpoint 已 <strong>deprecated</strong>，新集成应用 OpenAI 兼容 endpoint + Dynamic Routing；⑤ Cost metric 是估算，以 vendor 账单为准。</div>
+  </section>
+
+  <!-- 6. VECTORIZE -->
+  <section id="vectorize">
+    <h2>6. Vectorize <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— 全球分布式向量数据库</span></h2>
+    <p>Vectorize 是 Cloudflare 的<strong>全球分布式向量数据库</strong>，定位"为 AI 应用提供长期记忆"。它<strong>不训练 / 不托管 embedding 模型</strong>，而是 BYO embedding——既可以用 Workers AI 的 embedding 模型生成向量，也可以用 OpenAI / Cohere 生成后写入。底层存储构建在 R2 上。当前主版本 Vectorize v2，2024-09-26 进入 GA。</p>
+
+    <div class="stats">
+      <div class="stat"><div class="num">10M</div><div class="lbl">单索引最大向量数（v2）</div></div>
+      <div class="stat"><div class="num">1,536</div><div class="lbl">单向量最大维度（float32）</div></div>
+      <div class="stat"><div class="num">30M</div><div class="lbl">Free tier 每月 queried 维度</div></div>
+      <div class="stat"><div class="num">$0.01</div><div class="lbl">每 1M queried 维度（超出 free 后）</div></div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted); margin-top: -10px;">抓取日 2026-05-19 · 数据：<a href="https://developers.cloudflare.com/vectorize/platform/pricing/" target="_blank">vectorize pricing ↗</a> · <a href="https://developers.cloudflare.com/vectorize/platform/limits/" target="_blank">limits ↗</a></p>
+
+    <h3>定价与限额（抓取日 2026-05-19）</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>Workers Free</th><th>Workers Paid</th></tr></thead>
+        <tbody>
+          <tr><td>每月 queried vector dimensions</td><td>30M</td><td class="win-cell">前 50M included，超出 $0.01 / 1M</td></tr>
+          <tr><td>stored vector dimensions</td><td>5M</td><td class="win-cell">前 10M included，超出 $0.05 / 100M / 月</td></tr>
+          <tr><td>每账户索引数</td><td>100</td><td>50,000</td></tr>
+          <tr><td>每向量最大维度</td><td colspan="2" style="text-align: center;">1,536（float32）</td></tr>
+          <tr><td>每索引最大向量数</td><td colspan="2" style="text-align: center;">10,000,000（2026-01-23 从 5M 提升）</td></tr>
+          <tr><td>topK（带 values / metadata）</td><td colspan="2" style="text-align: center;">50（2026-03-16 从 20 提升）</td></tr>
+          <tr><td>每向量 metadata</td><td colspan="2" style="text-align: center;">10 KiB</td></tr>
+          <tr><td>单次 upsert</td><td colspan="2" style="text-align: center;">1,000（Workers）/ 5,000（HTTP）</td></tr>
+          <tr><td>每索引 namespace</td><td>1,000</td><td>50,000</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>官方计费示例</h3>
+    <div class="pros-cons">
+      <div class="col yes">
+        <div class="lbl">示例 A · 小规模 RAG</div>
+        <ul style="color: var(--text-2);">
+          <li>768 维 · 50,000 向量 · 200,000 次查询/月</li>
+          <li>≈ <strong>$1.94 / 月</strong></li>
+        </ul>
+      </div>
+      <div class="col yes">
+        <div class="lbl">示例 B · 中型 RAG</div>
+        <ul style="color: var(--text-2);">
+          <li>1,536 维 · 500,000 向量 · 1M 次查询/月</li>
+          <li>≈ <strong>$23.42 / 月</strong></li>
+        </ul>
+      </div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">官方公式：<code>((queried + stored) × dimensions × $0.01/1M) + (stored × dimensions × $0.05/100M)</code>。空索引不计存储。Workers Paid ($5/月) 是前置。<a href="https://developers.cloudflare.com/vectorize/platform/pricing/" target="_blank">官方 ↗</a></p>
+
+    <h3>典型场景</h3>
+    <div class="cards">
+      <div class="card"><div class="icon">🔍</div><h4>语义搜索</h4><p>站内搜索、电商商品语义匹配、客服 FAQ 相似题召回。</p></div>
+      <div class="card"><div class="icon">📚</div><h4>RAG 知识库</h4><p>给 LLM 提供上下文（文档 / Wiki / 合规手册）；与 R2 / D1 配合存原文。</p></div>
+      <div class="card"><div class="icon">🎯</div><h4>分类与去重</h4><p>用最近邻投票做分类，或检测内容相似度。</p></div>
+      <div class="card"><div class="icon">💡</div><h4>推荐</h4><p>用户 / 内容 embedding 召回；冷启动场景。</p></div>
+      <div class="card"><div class="icon">⚠️</div><h4>异常检测</h4><p>日志 / 行为向量化后做 outlier。</p></div>
+      <div class="card"><div class="icon">🤖</div><h4>Agent 长期记忆</h4><p>用 Vectorize 做对话历史的检索记忆（也可考虑 <a href="#agents">Agent Memory</a>）。</p></div>
+    </div>
+
+    <div class="callout warn"><strong>⚠️ 关键约束：</strong>Vectorize 单向量维度上限 <strong>1,536（float32）</strong>。这意味着 OpenAI <code>text-embedding-3-large</code>（3,072 维全维）<strong>不能直接全维入库</strong>；客户若指定该 embedding，应说明只能用 1,536 维降维输出，或换 BGE / EmbeddingGemma / OpenAI <code>text-embedding-3-small</code>。<a href="https://developers.cloudflare.com/vectorize/platform/limits/" target="_blank">官方 limits ↗</a></div>
+
+    <div class="callout"><strong>📌 销售小结：</strong>客户如果只要"端到端 RAG 一键开"，<strong>推 AI Search 而不是 Vectorize</strong>。Vectorize 是给"自己控制 chunk / embedding / retrieval 细节"的客户准备的组件，灵活度高但运维全自负责。</div>
+  </section>
+
+  <!-- 7. AI SEARCH -->
+  <section id="ai-search">
+    <h2>7. AI Search <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— 托管端到端 RAG（前身 AutoRAG）</span></h2>
+    <p>AI Search 是 Cloudflare 的<strong>托管 RAG 产品</strong>：从数据摄取 → Markdown 转换 → 分块 → embedding → 索引（vector + BM25）→ 查询时检索（可选 rerank、query rewrite、response cache）→ 生成回答，<strong>一站式 API</strong>。底层会自动 provision Vectorize、Workers AI、AI Gateway。前身是 <strong>AutoRAG</strong>，2025-09-25 改名 AI Search 并支持更多模型提供商（OpenAI / Anthropic 等，需绑 AI Gateway provider key）。2026-04-16 之后的新实例自带 built-in storage + vector index + web crawler。</p>
+
+    <div class="stats">
+      <div class="stat"><div class="num">免费</div><div class="lbl">open beta 期间 AI Search 本身</div></div>
+      <div class="stat"><div class="num">1M</div><div class="lbl">每实例文件数（Workers Paid）</div></div>
+      <div class="stat"><div class="num">30 天</div><div class="lbl">正式计费前的预告期</div></div>
+      <div class="stat"><div class="num">2025-09-25</div><div class="lbl">AutoRAG → AI Search 改名日</div></div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted); margin-top: -10px;">抓取日 2026-05-19 · 数据：<a href="https://developers.cloudflare.com/ai-search/" target="_blank">ai-search ↗</a></p>
+
+    <h3>AI Search vs 自己用 Vectorize 拼 RAG</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>AI Search（端到端）</th><th>Vectorize 自拼 RAG</th></tr></thead>
+        <tbody>
+          <tr><td>数据 ingestion</td><td class="win-cell">自动：built-in storage / R2 / 网站 crawl</td><td>自己写脚本 + Queues</td></tr>
+          <tr><td>分块 / embedding</td><td class="win-cell">自动；含 OCR / 图像理解</td><td>自己挑模型、自己 chunk</td></tr>
+          <tr><td>索引</td><td class="win-cell">自动 hybrid（vector + BM25）</td><td>vector 自管，关键词需另外搭</td></tr>
+          <tr><td>检索 + 生成</td><td class="win-cell">一次 API 调用返回带 citation 的答案</td><td>自己拼 retrieval + prompt + LLM</td></tr>
+          <tr><td>支持模型</td><td>Workers AI 自带 + 通过 AI Gateway 转 OpenAI / Anthropic 等</td><td>任意</td></tr>
+          <tr><td>灵活度</td><td>中（端到端黑盒）</td><td class="win-cell">高（细节都能改）</td></tr>
+          <tr><td>计费</td><td>open beta 免费；底层 Workers AI / Vectorize / AIG 单独计费</td><td>按各组件单独计费</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>限额（抓取日 2026-05-19）</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>限制</th><th>Workers Free</th><th>Workers Paid</th></tr></thead>
+        <tbody>
+          <tr><td>每账户实例数</td><td>100</td><td>5,000</td></tr>
+          <tr><td>每实例文件数</td><td>100,000</td><td>1M（hybrid search 时 500K）</td></tr>
+          <tr><td>单文件大小</td><td colspan="2" style="text-align: center;">4 MB</td></tr>
+          <tr><td>每月查询数</td><td>20,000</td><td>无限</td></tr>
+          <tr><td>每日 crawl 页数</td><td>500</td><td>无限</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>典型场景（销售视角）</h3>
+    <div class="cards">
+      <div class="card"><div class="icon">📖</div><h4>内部知识库 QA</h4><p>合规手册、HR 政策、产品文档；几分钟从 0 到部署。</p></div>
+      <div class="card"><div class="icon">🌐</div><h4>站内 AI 搜索</h4><p>给已有网站加一个"问就答 + 引用页面来源"的搜索框。</p></div>
+      <div class="card"><div class="icon">🎧</div><h4>支持类 chatbot</h4><p>客服文档 + FAQ + 工单历史，自动出答案 + 来源。</p></div>
+      <div class="card"><div class="icon">🧠</div><h4>Agent 搜索 primitive</h4><p>给 long-running agent 一个"问网/问文档"的工具。</p></div>
+      <div class="card"><div class="icon">💬</div><h4>对话式网站</h4><p>与 NLWeb 集成做对话式产品页。</p></div>
+      <div class="card"><div class="icon">⚖️</div><h4>合规审核辅助</h4><p>把法规库 ingest 进去，让 agent 引用条款回答。</p></div>
+    </div>
+
+    <div class="callout"><strong>📌 销售边界：</strong>AI Search 公测期免费但底层 Workers AI / Vectorize / AI Gateway 仍按各自价目计费——客户问"那 RAG 总成本多少"，应给出"AI Search 免费 + embedding 调用 + 向量库 + 生成 LLM"的拆解。Cloudflare 承诺正式计费前 ≥ 30 天通知。</div>
+  </section>
+
+  <!-- 8. BROWSER RUN -->
+  <section id="browser-run">
+    <h2>8. Browser Run <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— Serverless 无头浏览器（前 Browser Rendering）</span></h2>
+    <p>Browser Run 是 Cloudflare 自家的 <strong>serverless headless browser 执行环境</strong>，跑在 Workers + Containers 之上。提供两种用法：① REST API（无状态，截图 / PDF / 抓取）；② Workers binding + Session（用 <code>@cloudflare/puppeteer</code> 或 <code>@cloudflare/playwright</code> 多步自动化，可配合 Durable Objects 复用会话）。2026-04 从 "Browser Rendering" 改名 "Browser Run"，老路径仍兼容。</p>
+
+    <div class="stats">
+      <div class="stat"><div class="num">$0.09</div><div class="lbl">每 browser-hour</div></div>
+      <div class="stat"><div class="num">$2</div><div class="lbl">每并发浏览器 / 月（超出免费部分）</div></div>
+      <div class="stat"><div class="num">10</div><div class="lbl">Workers Paid 默认并发</div></div>
+      <div class="stat"><div class="num">10 hr</div><div class="lbl">Workers Paid 每月免费浏览器使用</div></div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted); margin-top: -10px;">抓取日 2026-05-19 · 数据：<a href="https://developers.cloudflare.com/browser-rendering/platform/pricing/" target="_blank">browser-rendering pricing ↗</a></p>
+
+    <h3>定价与限额</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>项目</th><th>Workers Free</th><th>Workers Paid</th></tr></thead>
+        <tbody>
+          <tr><td>免费浏览器使用</td><td>10 分钟 / 日</td><td>10 小时 / 月</td></tr>
+          <tr><td>默认并发浏览器</td><td>3</td><td>10</td></tr>
+          <tr><td>账户级并发上限（参考）</td><td>—</td><td>约 120</td></tr>
+          <tr><td>REST API 限速（参考）</td><td>—</td><td>10 req/s（约 600/min，2026-03-04 生效）</td></tr>
+          <tr><td>空闲超时</td><td colspan="2" style="text-align: center;">默认 60s，<code>keep_alive</code> 最长 10 分钟</td></tr>
+          <tr><td>计费起点</td><td colspan="2" style="text-align: center;">2025-08-20 起正式计费</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>典型场景</h3>
+    <div class="cards">
+      <div class="card"><div class="icon">🤖</div><h4>给 agent 一双手</h4><p>让 agent 登录、点选、抓数据；与 Agents 平台天然集成。</p></div>
+      <div class="card"><div class="icon">📸</div><h4>网页截图 / 长图</h4><p>截图 / 移动端视口 / PDF 导出，按 browser-hour 计费。</p></div>
+      <div class="card"><div class="icon">📄</div><h4>HTML → PDF</h4><p>合同、发票、报表的服务端 PDF 渲染。</p></div>
+      <div class="card"><div class="icon">🕷️</div><h4>爬虫 / SEO 预渲染</h4><p>SSR fallback、给爬虫渲染 SPA。</p></div>
+      <div class="card"><div class="icon">🧪</div><h4>E2E 测试</h4><p>跨域、跨地区脚本编排。</p></div>
+      <div class="card"><div class="icon">🔌</div><h4>Workers AI 联动</h4><p>抓页面 → 喂给 Workers AI 抽取结构化数据。</p></div>
+    </div>
+  </section>
+
+  <!-- 9. AGENTS & SANDBOXES -->
+  <section id="agents">
+    <h2>9. Agents &amp; Sandboxes <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— Agent 运行时 + 代码沙箱</span></h2>
+    <p>这两个产品在 2026-04 Agents Week 后被 Cloudflare 收束到了"给 AI agent 用的统一叙事"下。Agents 是 agent 运行时，Sandboxes 是 agent 安全执行代码的容器。</p>
+
+    <h3>9.1 Agents 平台</h3>
+    <p>在 Cloudflare Workers 上跑 AI agent 的<strong>全栈框架</strong>。核心抽象是一个 TypeScript <code>Agent</code> class，<strong>每个 agent 实例运行在一个独立 Durable Object 之上</strong>，自带 SQLite / KV、WebSocket、定时器（cron / delay / at）和工具调用流程。可实现"睡着 → 被事件叫醒 → 干活 → 再睡着"的常驻 agent。</p>
+
+    <div class="callout"><strong>架构提要：</strong>Agents SDK ≠ 独立产品。它是在 Durable Objects 上面包了一层 agent 范式的 SDK——每个 agent 等同于一个 DO（带 SQL 存储、地理就近、单实例强一致），所以"百万个 agent 各自带状态"在路由和持久化层是天然成立的。</div>
+
+    <h3>9.2 Agent Memory <span class="tag preview">private beta</span></h3>
+    <p>2026-04 Agents Week 发布的<strong>托管记忆服务</strong>，把对话里的"事实 / 事件 / 指令 / 任务"四类记忆抽取出来按需召回（5 路并行检索 + Reciprocal Rank Fusion）。API：<code>ingest / remember / recall / forget / list</code>。目的：解决 long-running agent 的 context rot。<strong>定价尚未公开</strong>（标 —），需 waitlist。</p>
+
+    <h3>9.3 Sandboxes（Sandbox SDK）<span class="tag ga">GA</span></h3>
+    <p>让 Worker / agent <strong>安全地执行用户或 LLM 生成的代码</strong>。每个 sandbox 是一个完整的 Linux 容器（Python / Node / git / bash / 装包 / 起 dev server / 跑后台进程 / 暴露端口），通过 TypeScript SDK 从 Worker 里像调函数一样使用。底层就是 Cloudflare Containers。</p>
+
+    <div class="stats">
+      <div class="stat"><div class="num">$0.00002</div><div class="lbl">每 vCPU-second（Active CPU pricing）</div></div>
+      <div class="stat"><div class="num">3 档</div><div class="lbl">dev / basic / standard 预设实例</div></div>
+      <div class="stat"><div class="num">4 GiB</div><div class="lbl">Standard 单实例最大内存</div></div>
+      <div class="stat"><div class="num">$5 / 月</div><div class="lbl">Workers Paid（含免费额度）</div></div>
+    </div>
+    <p style="font-size: 12px; color: var(--muted); margin-top: -10px;">抓取日 2026-05-19 · 数据：<a href="https://developers.cloudflare.com/sandbox/platform/pricing/" target="_blank">sandbox pricing ↗</a> · <a href="https://developers.cloudflare.com/sandbox/platform/limits/" target="_blank">limits ↗</a></p>
+
+    <h3>典型场景</h3>
+    <div class="cards">
+      <div class="card"><div class="icon">🧮</div><h4>AI Code Interpreter</h4><p>让 LLM 写 Python 跑数据分析、画图、跑 SQL；类 ChatGPT Advanced Data Analysis。</p></div>
+      <div class="card"><div class="icon">👨‍💻</div><h4>AI Coding Agent</h4><p>克隆仓库 → 跑测试 → 提 PR。和 GitHub Actions / Cursor agent 同形态。</p></div>
+      <div class="card"><div class="icon">📞</div><h4>常驻语音 agent</h4><p>内置 STT/TTS + 对话持久化 + 跨会话记忆。</p></div>
+      <div class="card"><div class="icon">🔀</div><h4>多 agent 协作</h4><p>主 agent + sub-agent；每个 sub-agent 自带 SQLite + typed RPC（Project Think 路线图）。</p></div>
+      <div class="card"><div class="icon">🛂</div><h4>Human-in-the-loop</h4><p>需要人工审批的工具调用流转，状态固化在 DO 中。</p></div>
+      <div class="card"><div class="icon">📚</div><h4>教学 / Playground</h4><p>给终端用户提供"在浏览器里跑代码"的体验。</p></div>
+    </div>
+
+    <div class="callout warn"><strong>⚠️ 状态提示：</strong>Agents SDK / Sandboxes 已 GA，但 <strong>Agent Memory 处于 private beta</strong>。"Project Think" 下一代 agent SDK 的持久执行、sub-agents、自写工具等能力为<strong>路线图预览</strong>，销售对客户描述时务必标明状态，避免承诺未公开功能。<a href="https://blog.cloudflare.com/project-think/" target="_blank">Project Think 博客 ↗</a></div>
+  </section>
+
+  <!-- 10. COMPETITORS -->
+  <section id="competitors">
+    <h2>10. 同类竞品全景对比 <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— 每个产品对照它的同类</span></h2>
+    <p>这一章帮销售/伙伴回答"你们的 X 跟 Y 比怎么样"。每张表只列 4-6 行可证伪事实，不写"最便宜 / 最快"。<strong>不同产品的计量单位完全不可类比</strong>（Neurons / tokens / GPU-seconds / Compute Units / browser-hours），所有横向比价请先校准工作负载假设。</p>
+
+    <h3>10.1 Workers AI vs 推理类竞品</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>Cloudflare Workers AI</th><th>AWS Bedrock</th><th>Together AI</th><th>Groq</th><th>Replicate</th></tr></thead>
+        <tbody>
+          <tr><td>模型库</td><td>50+ 一方托管（Llama / Mistral / Whisper / FLUX 等）</td><td>跨厂商 foundation models（Anthropic / Meta / Mistral / Amazon Nova / Cohere）</td><td>200+ 开源</td><td>仅开源加速（Llama / Mixtral / Gemma / Qwen / DeepSeek）</td><td>数千社区模型 + 一方</td></tr>
+          <tr><td>价格模型</td><td>Neurons：$0.011 / 1K</td><td>per-token（Llama 3.3 70B $0.72/M）</td><td>per-token（Llama 3.3 70B $0.88/M）</td><td>per-token（Llama 3.3 70B $0.59 in / $0.79 out）</td><td>双轨：硬件秒费（H100 ≈ $0.001525/s）或模型按调用</td></tr>
+          <tr><td>Free tier</td><td class="win-cell">10K Neurons/天（账号级）</td><td>—</td><td>注册赠 $1 credit</td><td>免费层覆盖所有模型（有 rate limit）</td><td>少量试用额度</td></tr>
+          <tr><td>是否 Serverless</td><td class="win-cell">是（与 Workers 同地址空间）</td><td>是（+ Provisioned）</td><td>是 + Dedicated GPU</td><td>是（自有 LPU）</td><td>公共模型 serverless，私有按 online 计费</td></tr>
+          <tr><td>数据政策</td><td class="win-cell">默认不训练；不跨租户共享</td><td>默认不训练 Bedrock 基础模型</td><td>默认不训练，可开 ZDR</td><td>默认不保留 input/output</td><td>公共模型不训练</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">价格抓取日 2026-05-19。来源：<a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">Workers AI ↗</a> · <a href="https://aws.amazon.com/bedrock/pricing/" target="_blank">Bedrock ↗</a> · <a href="https://www.together.ai/pricing" target="_blank">Together ↗</a> · <a href="https://groq.com/pricing" target="_blank">Groq ↗</a> · <a href="https://replicate.com/pricing" target="_blank">Replicate ↗</a></p>
+    <div class="callout"><strong>Takeaway：</strong>Workers AI 卖点是"和 Workers 函数 + 数据栈天然共置 + 日级免费额度"，绝对单价不一定是最低。Together / Groq 在开源模型 token 价上更有竞争力，Bedrock 偏 IT 合规，Replicate 适合长尾模型与图像/视频负载。</div>
+
+    <h3>10.2 AI Gateway vs LLM 网关类竞品</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>Cloudflare AI Gateway</th><th>Portkey</th><th>Helicone</th><th>LangSmith</th><th>LiteLLM</th></tr></thead>
+        <tbody>
+          <tr><td>反向代理</td><td>是</td><td>是（1600+ 模型路由）</td><td>是</td><td>是（但主打 trace）</td><td>是（OpenAI-spec 反代 100+ 模型）</td></tr>
+          <tr><td>缓存</td><td>exact-match response cache（语义在路线图）</td><td>exact + semantic + custom key</td><td>exact-match（Pro+）</td><td>—（主打 trace/eval）</td><td>exact + Redis（自配）</td></tr>
+          <tr><td>路由 / fallback</td><td>多 provider fallback、retry、动态路由</td><td>load balance + 智能 fallback</td><td>fallback、provider 路由</td><td>应用层 LangChain 内路由</td><td>权重 / fallback / loadbalance</td></tr>
+          <tr><td>价格</td><td class="win-cell">核心特性免费；Logpush $0.05/M 超出 10M</td><td>Free（10K logs/月）；Production $49/月</td><td>Free（10K req/月）；Pro $79/月；Team $799/月</td><td>Dev free；Plus $39/seat/月</td><td>开源 MIT 免费；Enterprise $250–$30K/yr</td></tr>
+          <tr><td>自托管</td><td>否（Cloudflare 托管）</td><td>是（MIT 开源 gateway）</td><td>OSS 可选 + SaaS</td><td>自托管仅 Enterprise</td><td class="win-cell">是（开源自托管为主）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">价格抓取日 2026-05-19。来源：<a href="https://developers.cloudflare.com/ai-gateway/reference/pricing/" target="_blank">AIG ↗</a> · <a href="https://portkey.ai/pricing" target="_blank">Portkey ↗</a> · <a href="https://www.helicone.ai/" target="_blank">Helicone ↗</a> · <a href="https://www.langchain.com/pricing" target="_blank">LangSmith ↗</a> · <a href="https://www.litellm.ai/" target="_blank">LiteLLM ↗</a></p>
+    <div class="callout"><strong>Takeaway：</strong>AI Gateway 在"免费 + 不绑特定 framework + 与 Workers 同账户"上有优势，适合 ops 团队装在所有 LLM 调用前作为统一观测层。Portkey / Helicone 的 dashboard 与 guardrails 更成熟，LangSmith 与 LangChain 生态深度绑定，LiteLLM 是 DIY 派首选。</div>
+
+    <h3>10.3 Vectorize vs 向量数据库竞品</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>Cloudflare Vectorize</th><th>Pinecone</th><th>Qdrant</th><th>Weaviate</th></tr></thead>
+        <tbody>
+          <tr><td>托管 / 自托管</td><td>仅托管（Workers 边缘）</td><td>托管 serverless + Dedicated BYOC</td><td>Cloud + Hybrid Cloud（BYOC）+ OSS</td><td>Cloud Serverless + Enterprise + BYOC + OSS</td></tr>
+          <tr><td>价格模型</td><td class="win-cell">queried + stored dims：$0.01/M 查询 · $0.05/100M 存储</td><td>Serverless：read/write units + storage（Standard $50/月 min）</td><td>Cloud：约 $0.078/GB-hr</td><td>Flex $45/月起；按维度 + 对象 + 备份分项</td></tr>
+          <tr><td>Free tier</td><td>30M queried + 5M stored 维度 / 月</td><td>Starter：2 GB / 2M write / 1M read units</td><td class="win-cell">1GB cluster 永久免费</td><td>14 天 Sandbox（到期数据删除）</td></tr>
+          <tr><td>最大维度</td><td>1,536</td><td class="win-cell">≤ 20,000</td><td class="win-cell">65,536</td><td class="win-cell">65,535</td></tr>
+          <tr><td>索引数限制</td><td>不按索引计费</td><td>per-project / org 按 plan</td><td>仅按 cluster 资源</td><td>仅按 cluster 资源</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">价格抓取日 2026-05-19。来源：<a href="https://developers.cloudflare.com/vectorize/platform/pricing/" target="_blank">Vectorize ↗</a> · <a href="https://www.pinecone.io/pricing/" target="_blank">Pinecone ↗</a> · <a href="https://qdrant.tech/pricing/" target="_blank">Qdrant ↗</a> · <a href="https://weaviate.io/pricing" target="_blank">Weaviate ↗</a></p>
+    <div class="callout warn"><strong>Takeaway：</strong>Vectorize 维度上限 1,536 是当下硬约束（不适合 OpenAI text-embedding-3-large 全维 3,072 或 Cohere 4K 维 embedding）。但对常见 768 / 1024 / 1536 维工作负载，"按维度计费 + 与 Workers 边缘共置 + 不绑索引数"是真正的差异化。Pinecone 适合大量级 + 生产 SLA，Qdrant / Weaviate 适合需要 BYOC 与开源底座。</div>
+
+    <h3>10.4 AI Search vs RAG-as-a-Service 竞品</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>Cloudflare AI Search</th><th>AWS Bedrock Knowledge Bases</th><th>Pinecone Assistant</th><th>Azure AI Search</th></tr></thead>
+        <tbody>
+          <tr><td>端到端</td><td>是</td><td>是</td><td>是</td><td>否（仅检索层）</td></tr>
+          <tr><td>数据源</td><td>R2 / URL crawler / built-in 存储</td><td class="win-cell">S3 / Confluence / SharePoint / Salesforce / Web crawler</td><td>直接上传 file/PDF（含多模态）</td><td>Blob / SQL / Cosmos / 自定义</td></tr>
+          <tr><td>集成模型</td><td>Workers AI + AI Gateway 转外部 LLM</td><td>Bedrock 全家桶（Claude / Llama / Nova / Mistral）</td><td>内置 LLM（OpenAI / Claude / Llama）</td><td>任意（Azure OpenAI 最常见）</td></tr>
+          <tr><td>价格（抓取日 2026-05-19）</td><td class="win-cell">公测免费；底层 Workers AI / Vectorize / AIG 分开计</td><td>Titan emb $0.02/M tokens；OpenSearch ≈ $345/月起；S3 Vectors 便宜约 90%；Rerank $1/1K queries</td><td>ingestion units（1 unit ≈ 400 tokens）+ token；Starter 2GB；Standard $50/月起</td><td>Basic $75/月（15GB / 3 indexes）；Standard S1 $250/月起</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout"><strong>Takeaway：</strong>AI Search 当前最大卖点是"公测免费 + 与 Workers / Vectorize 同账单"。功能完成度上 Bedrock KB（数据源更广 + Guardrails 集成）与 Pinecone Assistant（多模态 PDF + 引用质量）更成熟。Azure AI Search 是混合检索稳定基线但不含端到端 RAG。</div>
+
+    <h3>10.5 Browser Run vs 浏览器即服务竞品</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>Cloudflare Browser Run</th><th>Browserbase</th><th>Browserless</th><th>Apify</th></tr></thead>
+        <tbody>
+          <tr><td>定价</td><td class="win-cell">Workers Paid 含 10 并发；$0.09/browser-hour；$2/并发</td><td>Free 3 并发 / 1 hr；Dev $20/月（25 并发 / 100 hr）；Startup $99/月</td><td>Free 1K units/月；$25/月（20K units）；$140/月（180K）；$350/月（500K）</td><td>Starter $29/月；Scale $199/月；按 Compute Units 计</td></tr>
+          <tr><td>并发</td><td>Workers Paid 默认 10，可加买</td><td>按 plan 阶梯</td><td>按 plan / unit 余量</td><td>按 plan / CU 余量</td></tr>
+          <tr><td>Playwright / Puppeteer</td><td class="win-cell">原生支持 + Workers binding</td><td>对接现有 Playwright/Puppeteer 脚本</td><td>WebSocket 端点</td><td>自家 SDK 为主</td></tr>
+          <tr><td>与 agent 集成</td><td class="win-cell">同账户、同区域调 Workers AI / Agents</td><td>Stagehand agent SDK（前沿）</td><td>—</td><td>Actor marketplace</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">价格抓取日 2026-05-19。来源：<a href="https://developers.cloudflare.com/browser-rendering/platform/pricing/" target="_blank">Browser Run ↗</a> · <a href="https://www.browserbase.com/pricing" target="_blank">Browserbase ↗</a> · <a href="https://www.browserless.io/pricing" target="_blank">Browserless ↗</a> · <a href="https://apify.com/pricing" target="_blank">Apify ↗</a></p>
+
+    <h3>10.6 Agents / Sandboxes vs Agent 框架竞品</h3>
+    <div class="table-wrap matrix">
+      <table>
+        <thead><tr><th>维度</th><th>Cloudflare Agents + Sandboxes</th><th>LangGraph Platform</th><th>Mastra</th><th>Vercel AI SDK / Agent</th><th>E2B Sandbox</th></tr></thead>
+        <tbody>
+          <tr><td>托管 vs 框架</td><td class="win-cell">两者皆有：Agents = 托管运行时（DO 底座）；Sandboxes = 托管隔离执行</td><td>框架开源 + 托管 Platform</td><td>Apache 2.0 框架，Cloud 2026 Q1 起商用</td><td>SDK 开源 + Vercel 托管</td><td>主要托管 sandbox 服务</td></tr>
+          <tr><td>是否提供 sandbox</td><td class="win-cell">是（Sandboxes，基于 Containers）</td><td>否，建议外挂 E2B / Modal</td><td>否</td><td>有 Vercel Sandbox（独立产品）</td><td class="win-cell">是（Firecracker microVM）</td></tr>
+          <tr><td>计费</td><td>Agents 走 DO 计费（$5/月 Workers Paid 含 1M req + 400K GB-s）；Sandbox 按 $0.00002/vCPU-s</td><td>Developer 免费自托管；Plus $39/seat/月 + $0.001/node</td><td>Cloud 定价 2026 Q1 公布</td><td>Hobby $0、Pro $20/月；agent 用 credit pool</td><td>Hobby 免费 + $100；Pro $150/月；底层 $0.0504/vCPU-hr</td></tr>
+          <tr><td>纵向集成</td><td class="win-cell">Agents + Sandbox + Workers AI + AI Gateway + Vectorize 同账户</td><td>编排 DAG 与回溯调试更深</td><td>TypeScript 全栈体验</td><td>前端 + deploy 协同</td><td>microVM 隔离强度专精</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size: 12px; color: var(--muted);">价格抓取日 2026-05-19。来源：<a href="https://developers.cloudflare.com/durable-objects/platform/pricing/" target="_blank">DO 定价 ↗</a> · <a href="https://www.langchain.com/pricing" target="_blank">LangGraph ↗</a> · <a href="https://mastra.ai/pricing" target="_blank">Mastra ↗</a> · <a href="https://vercel.com/docs/agent/pricing" target="_blank">Vercel Agent ↗</a> · <a href="https://e2b.dev/pricing" target="_blank">E2B ↗</a></p>
+
+    <h3>横向小结</h3>
+    <div class="callout good"><strong>📌 给销售的三条核心话术：</strong><br>① <strong>不要孤立比价格</strong>。计量单位不可类比，要先校准工作负载（多少 token / 多少向量 / 多少并发）。<br>② <strong>Cloudflare 的差异化是"纵向集成"</strong>，不是单点最强。在客户已经用 Workers / R2 / Zero Trust 的情况下，加 AI 几乎不引入新供应商。<br>③ <strong>合规与本地化是底座能力</strong>。客户在意 SOC 2 / ISO 27001 / 数据驻留时，引用 D1 / R2 已在合规范围 + Regional Services 按地理锁定的事实。</div>
+  </section>
+
+  <!-- 11. DECISION GUIDE -->
+  <section id="decision">
+    <h2>11. 销售决策指南 <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— 红 / 黄 / 绿三档</span></h2>
+    <p>给销售/伙伴的一张"该不该推"快查表。客户进门 5 分钟内根据他的业务场景给出预判。</p>
+
+    <div class="verdict">
+      <div class="v green">
+        <h4>✅ 该用 Cloudflare AI</h4>
+        <ul>
+          <li>已经在用 Workers / R2 / Zero Trust，要加 AI 能力</li>
+          <li>面向全球终端用户、要求边缘低延迟（chat / 翻译 / 客服 / 内容生成）</li>
+          <li>想做"一张账单、统一审计"的 AI 治理（多 vendor 调用要管）</li>
+          <li>Agent / RAG / Sandbox / Browser Automation 这种典型 AI 应用全栈</li>
+          <li>对 egress 流量敏感，想从 S3 迁出 RAG / 训练数据存储</li>
+          <li>PoC / 早期项目，免费 tier 够用：每天 10K Neurons、Vectorize 30M 维度查询</li>
+          <li>需要数据驻留（EU / 日本 / 印度 / 韩国 / FedRAMP）</li>
+        </ul>
+      </div>
+      <div class="v yellow">
+        <h4>⚠️ 谨慎 / 先评估</h4>
+        <ul>
+          <li>客户必须用 OpenAI GPT / Anthropic Claude 闭源旗舰：可以走 AI Gateway，但要解释 Unified Billing 5% 手续费 / BYOK 的区别</li>
+          <li>需要超大向量维度（>1,536）：Vectorize 不适用，要换 Pinecone / Qdrant 或降维</li>
+          <li>开放式 chatbot 大量异构 prompt：AI Gateway 当前是 exact-match cache，命中率低；解释清楚再卖</li>
+          <li>要 streaming + Guardrails 兼得：当前不支持，要么关 Guardrails 要么关 streaming</li>
+          <li>大规模离线批推理 pipeline：Workers AI 按 rpm 限速，不是为此设计；考虑 Together / Replicate / Bedrock Batch</li>
+          <li>Agent Memory 等 private beta 功能不要写进正式合同</li>
+        </ul>
+      </div>
+      <div class="v red">
+        <h4>🚫 不要硬推</h4>
+        <ul>
+          <li>客户明确需要 OpenAI Realtime / Assistants / 高级 Anthropic Caching tier 等 vendor 专属高层封装</li>
+          <li>已经在 AWS Bedrock 上重度建设、合规链路深度依赖 AWS</li>
+          <li>需要长时间独占 GPU 集群跑自家私有大模型（要走 Custom Requirements 而不是当成现成产品卖）</li>
+          <li>客户要的是"最便宜的开源 token 单价"——Together / Groq / 自托管常常更优</li>
+          <li>需要 prompt-level 语义缓存（当前 AI Gateway 仅 exact-match，路线图项）</li>
+          <li>对 vendor lock-in 极度敏感、不接受 PaaS（建议自托管 LiteLLM + Qdrant）</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>给客户的 4 个"问对了"问题</h3>
+    <ol style="font-size: 14.5px; line-height: 1.8;">
+      <li><strong>"你已经用 Cloudflare 的什么产品？"</strong> — 已有 Workers / R2 / Zero Trust 的客户加 AI 几乎是"开开关"；纯 AI 新客户要从基础设施 onboarding 算 TCO。</li>
+      <li><strong>"你的终端用户在哪几个地理区？"</strong> — 全球分布 → Cloudflare 边缘强；只在 us-east-1 → AWS 同区域优势更明显。</li>
+      <li><strong>"模型必须是 OpenAI / Anthropic 旗舰，还是开源就行？"</strong> — 开源 → 推 Workers AI；闭源 → 推 AI Gateway + BYOK 或 UB。</li>
+      <li><strong>"数据合规上有哪几条红线？"</strong> — SOC 2 / ISO 27001 / HIPAA / FedRAMP / GDPR 数据驻留——用 trust hub 当日清单核对，不要凭记忆答。</li>
+    </ol>
+  </section>
+
+  <!-- 12. PITFALLS -->
+  <section id="pitfalls">
+    <h2>12. 常见陷阱 <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— 销售最容易讲错的 10 件事</span></h2>
+    <p>下面这些是真实迭代中被反复揪出的错误。<strong>症状 → 后果 → 解法</strong> 三栏对照，建议销售内训前完整过一遍。</p>
+
+    <div class="pit-wrap">
+      <div class="pit-head">
+        <div>症状（错误表述）</div>
+        <div>后果</div>
+        <div>正解 / 解法</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"Cloudflare AI 不支持 OpenAI 模型"</div>
+        <div class="csq">客户被竞品话术反驳，丢单</div>
+        <div class="fix">Workers AI 没有 OpenAI 闭源模型，但 <strong>AI Gateway 完全支持</strong> OpenAI / Anthropic / Gemini 等 20+ provider。先分清产品边界。</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"Cloudflare AI Gateway 完全免费"</div>
+        <div class="csq">客户后来发现 Unified Billing 5% 手续费、Logpush 收费</div>
+        <div class="fix">"AI Gateway <strong>核心功能</strong>（analytics / cache / rate limit）免费；Logpush 仅 Workers Paid 含 10M req/月；Unified Billing 充值有 <strong>5% 手续费</strong>（官方原文）。"</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"AI Gateway 缓存能省 token 钱"</div>
+        <div class="csq">客户预期落空，命中率几乎为 0</div>
+        <div class="fix">当前是 <strong>exact-match response cache</strong>，cache key 含完整 body。开放式 chat 几乎不会命中；只在重复 prompt（如固定问候、SEO 渲染）场景有效。语义缓存官方"plan on adding"。</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"Workers AI 全开源，所有模型免费"</div>
+        <div class="csq">客户超出免费额度后投诉"虚假宣传"</div>
+        <div class="fix">"Workers AI <strong>50+ 开源模型</strong>（抓取日 2026-05-19），每日 <strong>10K Neurons 免费</strong>，超出按 $0.011/1K Neurons 计费。具体模型有自己的 per-token 价目。"</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"用 OpenAI text-embedding-3-large 配 Vectorize"</div>
+        <div class="csq">客户写代码发现 3,072 维入不进 Vectorize</div>
+        <div class="fix">Vectorize 单向量最大 <strong>1,536 维 float32</strong>。要么用降维输出，要么换 BGE / EmbeddingGemma / text-embedding-3-small。</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"Guardrails 默认开就行，不影响调用"</div>
+        <div class="csq">客户的 streaming chatbot 全坏</div>
+        <div class="fix">Guardrails <strong>不支持 streaming</strong>，启用会增加约 500ms 延迟，仅 8 种语言。流式场景应关闭或前置网关另接。</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"Workers AI 跟 AI Gateway 是同一个产品的两个功能"</div>
+        <div class="csq">销售内部传错、给客户画错架构图</div>
+        <div class="fix">两个独立产品。Workers AI = 推理；AI Gateway = 代理。Workers AI 模型走 AI Gateway 时<strong>仍按 Workers AI 计费</strong>，不走 Unified Billing。</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"AI Search 公测期间一切免费"</div>
+        <div class="csq">客户算 RAG 总成本时漏算 Workers AI / Vectorize / AIG</div>
+        <div class="fix">"AI Search <strong>本身</strong>公测免费，但<strong>底层</strong> embedding 调用走 Workers AI 计费、向量库 Vectorize 计费、LLM 生成走 AI Gateway / Workers AI 计费。要拆开报。"</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"Agent Memory 现在就能用"</div>
+        <div class="csq">客户合同里写了对应功能但 Cloudflare 未 GA</div>
+        <div class="fix">Agent Memory 处于 <strong>private beta</strong>（需 waitlist），定价未公开。"Project Think" 的持久执行、sub-agents 等是<strong>路线图预览</strong>。合同里写 GA 功能。</div>
+      </div>
+
+      <div class="pit-row">
+        <div class="sym">"Cloudflare 不公开数据中心数，肯定不如 AWS region 多"</div>
+        <div class="csq">话术不专业，被技术买家戳穿</div>
+        <div class="fix">Cloudflare 的"数百城市节点"和 AWS 的"~30 region"不是同一计量单位（前者更细粒度的 PoP，后者是数据中心区域）。具体数字请用 <a href="https://www.cloudflare.com/network/" target="_blank">cloudflare.com/network ↗</a> 当日页。</div>
+      </div>
+
+    </div>
+
+    <div class="callout danger"><strong>🚨 销售铁律：</strong>找不到的数据标 "—"，不要凭记忆答；动态数字（价格 / 模型数 / provider 列表 / 免费额度）一律以<strong>当日官方页</strong>为准；不用"全部 / 完全 / 持平 / 最便宜 / 无加价"等绝对化词。当客户问到具体数字时，<strong>当面查官方页</strong>比凭记忆答更专业。</div>
+  </section>
+
+  <!-- 13. REFERENCES -->
+  <section id="refs">
+    <h2>13. 官方参考来源 <span style="font-size: 14px; color: var(--muted); font-weight: normal;">— 所有数据出处</span></h2>
+    <p>本手册所有事实层数据均来自下列官方页面。第三方价格站 / 评测博客 / 自媒体只作背景，不进入正文事实层。<strong>抓取日 2026-05-19</strong>。客户报价或合同条款请以 Cloudflare 销售团队 / 当日官方页为准。</p>
+
+    <div class="ref-group">
+      <h4>Workers AI</h4>
+      <ul class="ref-list">
+        <li><a href="https://developers.cloudflare.com/workers-ai/" target="_blank">https://developers.cloudflare.com/workers-ai/</a></li>
+        <li><a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">https://developers.cloudflare.com/workers-ai/platform/pricing/</a></li>
+        <li><a href="https://developers.cloudflare.com/workers-ai/models/" target="_blank">https://developers.cloudflare.com/workers-ai/models/</a></li>
+        <li><a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank">https://developers.cloudflare.com/workers-ai/platform/data-usage/</a></li>
+        <li><a href="https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/" target="_blank">https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/</a></li>
+        <li><a href="https://developers.cloudflare.com/workers-ai/platform/limits/" target="_blank">https://developers.cloudflare.com/workers-ai/platform/limits/</a></li>
+        <li><a href="https://developers.cloudflare.com/workers-ai/changelog/" target="_blank">https://developers.cloudflare.com/workers-ai/changelog/</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-group">
+      <h4>AI Gateway</h4>
+      <ul class="ref-list">
+        <li><a href="https://developers.cloudflare.com/ai-gateway/" target="_blank">https://developers.cloudflare.com/ai-gateway/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-gateway/reference/pricing/" target="_blank">https://developers.cloudflare.com/ai-gateway/reference/pricing/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-gateway/features/caching/" target="_blank">https://developers.cloudflare.com/ai-gateway/features/caching/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-gateway/features/dynamic-routing/" target="_blank">https://developers.cloudflare.com/ai-gateway/features/dynamic-routing/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank">https://developers.cloudflare.com/ai-gateway/features/unified-billing/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-gateway/features/guardrails/" target="_blank">https://developers.cloudflare.com/ai-gateway/features/guardrails/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-gateway/features/rate-limiting/" target="_blank">https://developers.cloudflare.com/ai-gateway/features/rate-limiting/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-gateway/usage/providers/" target="_blank">https://developers.cloudflare.com/ai-gateway/usage/providers/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/" target="_blank">https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-group">
+      <h4>Vectorize</h4>
+      <ul class="ref-list">
+        <li><a href="https://developers.cloudflare.com/vectorize/" target="_blank">https://developers.cloudflare.com/vectorize/</a></li>
+        <li><a href="https://developers.cloudflare.com/vectorize/platform/pricing/" target="_blank">https://developers.cloudflare.com/vectorize/platform/pricing/</a></li>
+        <li><a href="https://developers.cloudflare.com/vectorize/platform/limits/" target="_blank">https://developers.cloudflare.com/vectorize/platform/limits/</a></li>
+        <li><a href="https://developers.cloudflare.com/vectorize/best-practices/" target="_blank">https://developers.cloudflare.com/vectorize/best-practices/</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-group">
+      <h4>AI Search（前 AutoRAG）</h4>
+      <ul class="ref-list">
+        <li><a href="https://developers.cloudflare.com/ai-search/" target="_blank">https://developers.cloudflare.com/ai-search/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-search/platform/limits-pricing/" target="_blank">https://developers.cloudflare.com/ai-search/platform/limits-pricing/</a></li>
+        <li><a href="https://developers.cloudflare.com/ai-search/concepts/how-ai-search-works/" target="_blank">https://developers.cloudflare.com/ai-search/concepts/how-ai-search-works/</a></li>
+        <li><a href="https://blog.cloudflare.com/introducing-autorag-on-cloudflare/" target="_blank">https://blog.cloudflare.com/introducing-autorag-on-cloudflare/</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-group">
+      <h4>Browser Run（前 Browser Rendering）</h4>
+      <ul class="ref-list">
+        <li><a href="https://developers.cloudflare.com/browser-rendering/" target="_blank">https://developers.cloudflare.com/browser-rendering/</a></li>
+        <li><a href="https://developers.cloudflare.com/browser-rendering/platform/pricing/" target="_blank">https://developers.cloudflare.com/browser-rendering/platform/pricing/</a></li>
+        <li><a href="https://developers.cloudflare.com/browser-rendering/platform/limits/" target="_blank">https://developers.cloudflare.com/browser-rendering/platform/limits/</a></li>
+        <li><a href="https://blog.cloudflare.com/browser-run-for-ai-agents/" target="_blank">https://blog.cloudflare.com/browser-run-for-ai-agents/</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-group">
+      <h4>Agents &amp; Sandboxes</h4>
+      <ul class="ref-list">
+        <li><a href="https://developers.cloudflare.com/agents/" target="_blank">https://developers.cloudflare.com/agents/</a></li>
+        <li><a href="https://developers.cloudflare.com/agents/concepts/agent-class/" target="_blank">https://developers.cloudflare.com/agents/concepts/agent-class/</a></li>
+        <li><a href="https://developers.cloudflare.com/sandbox/" target="_blank">https://developers.cloudflare.com/sandbox/</a></li>
+        <li><a href="https://developers.cloudflare.com/sandbox/platform/pricing/" target="_blank">https://developers.cloudflare.com/sandbox/platform/pricing/</a></li>
+        <li><a href="https://developers.cloudflare.com/containers/" target="_blank">https://developers.cloudflare.com/containers/</a></li>
+        <li><a href="https://blog.cloudflare.com/project-think/" target="_blank">https://blog.cloudflare.com/project-think/</a></li>
+        <li><a href="https://blog.cloudflare.com/introducing-agent-memory/" target="_blank">https://blog.cloudflare.com/introducing-agent-memory/</a></li>
+        <li><a href="https://github.com/cloudflare/agents" target="_blank">https://github.com/cloudflare/agents</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-group">
+      <h4>技术底座 / 合规</h4>
+      <ul class="ref-list">
+        <li><a href="https://developers.cloudflare.com/workers/reference/how-workers-works/" target="_blank">https://developers.cloudflare.com/workers/reference/how-workers-works/</a></li>
+        <li><a href="https://developers.cloudflare.com/durable-objects/" target="_blank">https://developers.cloudflare.com/durable-objects/</a></li>
+        <li><a href="https://developers.cloudflare.com/r2/how-r2-works/" target="_blank">https://developers.cloudflare.com/r2/how-r2-works/</a></li>
+        <li><a href="https://developers.cloudflare.com/d1/reference/data-security/" target="_blank">https://developers.cloudflare.com/d1/reference/data-security/</a></li>
+        <li><a href="https://developers.cloudflare.com/data-localization/region-support/" target="_blank">https://developers.cloudflare.com/data-localization/region-support/</a></li>
+        <li><a href="https://www.cloudflare.com/trust-hub/compliance-resources/" target="_blank">https://www.cloudflare.com/trust-hub/compliance-resources/</a></li>
+        <li><a href="https://www.cloudflare.com/network/" target="_blank">https://www.cloudflare.com/network/</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-group">
+      <h4>同类竞品官方 pricing 页</h4>
+      <ul class="ref-list">
+        <li><a href="https://aws.amazon.com/bedrock/pricing/" target="_blank">AWS Bedrock — https://aws.amazon.com/bedrock/pricing/</a></li>
+        <li><a href="https://www.together.ai/pricing" target="_blank">Together AI — https://www.together.ai/pricing</a></li>
+        <li><a href="https://groq.com/pricing" target="_blank">Groq — https://groq.com/pricing</a></li>
+        <li><a href="https://replicate.com/pricing" target="_blank">Replicate — https://replicate.com/pricing</a></li>
+        <li><a href="https://portkey.ai/pricing" target="_blank">Portkey — https://portkey.ai/pricing</a></li>
+        <li><a href="https://www.helicone.ai/" target="_blank">Helicone — https://www.helicone.ai/</a></li>
+        <li><a href="https://www.langchain.com/pricing" target="_blank">LangSmith — https://www.langchain.com/pricing</a></li>
+        <li><a href="https://www.pinecone.io/pricing/" target="_blank">Pinecone — https://www.pinecone.io/pricing/</a></li>
+        <li><a href="https://qdrant.tech/pricing/" target="_blank">Qdrant — https://qdrant.tech/pricing/</a></li>
+        <li><a href="https://weaviate.io/pricing" target="_blank">Weaviate — https://weaviate.io/pricing</a></li>
+        <li><a href="https://www.browserbase.com/pricing" target="_blank">Browserbase — https://www.browserbase.com/pricing</a></li>
+        <li><a href="https://www.browserless.io/pricing" target="_blank">Browserless — https://www.browserless.io/pricing</a></li>
+        <li><a href="https://e2b.dev/pricing" target="_blank">E2B — https://e2b.dev/pricing</a></li>
+      </ul>
+    </div>
+
+  </section>
+
+  <footer>
+    <p>本手册按 <code>handbook-build-spec v1</code> 规范编制。所有动态数据带<strong>抓取日 2026-05-19</strong>。事实层依据严格限定为 Cloudflare 官方文档（developers.cloudflare.com / www.cloudflare.com / blog.cloudflare.com）与同类竞品厂商官方 pricing 页。第三方价格站、评测博客、自媒体不作事实依据。</p>
+    <p>客户报价、合同条款、合规承诺以 Cloudflare 销售团队 / 当日官方页为准。本手册版本：v1.0 · 2026-05-19。</p>
+  </footer>
+
+</main>
+</div>
+<script>
+  // Sidebar active link tracking
+  const navLinks = document.querySelectorAll('aside nav a');
+  const sections = document.querySelectorAll('main section[id]');
+  function updateActiveLink() {
+    let current = '';
+    const scrollPos = window.scrollY + 120;
+    sections.forEach(s => { if (s.offsetTop <= scrollPos) current = s.id; });
+    navLinks.forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', updateActiveLink);
+  updateActiveLink();
+
+  // Tab handler (delegated)
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    const group = btn.closest('.tab-group');
+    if (!group) return;
+    group.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    const target = btn.dataset.target;
+    group.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === target));
+  });
+</script>
+</body>
+</html>

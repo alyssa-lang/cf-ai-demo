@@ -20,7 +20,7 @@ export interface ORResult {
 }
 
 interface ORChatCompletionResponse {
-  choices?: Array<{ message?: { content?: string } }>;
+  choices?: Array<{ message?: { content?: string; reasoning_content?: string; reasoning?: string } }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
   provider?: string;
   error?: { message?: string; code?: number };
@@ -52,7 +52,10 @@ export async function callOpenRouterDirect(
 
   const reqBody: Record<string, unknown> = {
     model,
-    messages: [{ role: "user", content: prompt }],
+    messages: [
+      { role: "system", content: "用最简洁的一两句话回答，不要超过 60 字。" },
+      { role: "user", content: prompt },
+    ],
     max_tokens: maxTokens,
   };
   if (extra.providerOrder) {
@@ -60,6 +63,13 @@ export async function callOpenRouterDirect(
       order: extra.providerOrder,
       allow_fallbacks: extra.allowFallbacks !== false,
     };
+  } else {
+    // 厂商专属 vendor 模型（xiaomi / minimax / moonshot 等）必须用 provider.only 锁死
+    // 否则 OR 找不到 endpoint 会 404
+    const vendorPrefix = model.split("/")[0];
+    if (["xiaomi", "minimax", "moonshot"].includes(vendorPrefix)) {
+      reqBody.provider = { only: [vendorPrefix], allow_fallbacks: false };
+    }
   }
 
   try {
@@ -86,7 +96,9 @@ export async function callOpenRouterDirect(
       const msg = data.error?.message || `HTTP ${resp.status}`;
       throw new Error(`OR/${resp.status}: ${msg}`);
     }
-    const text = data.choices?.[0]?.message?.content || "";
+    const msg = data.choices?.[0]?.message;
+    // thinking 模型（xiaomi/mimo, deepseek-r1 等）content 可能空，fallback 到 reasoning_content
+    const text = msg?.content || msg?.reasoning_content || msg?.reasoning || "";
     return {
       text,
       cacheHit: false,

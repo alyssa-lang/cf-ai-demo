@@ -2,27 +2,28 @@
  * CF AI Demo · Worker 入口
  *
  * 演示能力对照（路由表）：
- *   ① /api/cache-demo            → Response Cache
- *   ② BYOK 费率                   → 纯前端计算
- *   ③ /api/routing-demo/simulate  → Dynamic Routing 跨产品 fallback
- *   ④ /api/edge-demo              → Workers AI 边缘 vs OR 第三方 provider
- *   ⑤ 观测                        → 前端 Chart.js（D1 实时数据）
- *   /api/stats                    → 全局仪表数据
- *   /api/observability            → D1 24h 聚合（M5）
- *   /api/advanced/{ds,mimo}       → 高级模式真闭源 vendor 演示（独立 5/day 限流）
- *   /api/advanced/quota           → 高级模式剩余次数
+ *   /api/cache-demo            → Response Cache + AIG-WAI / AIG-BYOK-MiMo / AIG-DS / AIG-Built-in mock
+ *   /api/edge-demo             → Workers AI 边缘 vs OR 第三方 provider
+ *   /api/routing-demo/simulate → Dynamic Routing 跨产品 fallback
+ *   /api/stats                 → 全局仪表数据
+ *   /api/observability         → D1 24h 聚合
  *
- * 限流策略（M5 修订）：
- *   - 高级模式 5/day 保留（保护用户 vendor 配额）
- *   - 通用 IP 30/day 已移除：4 层兜底（AIG cache / OR free 50 RPD / WAI 10K neurons / 高级模式独立限）够用
+ * 限流策略（v3 起）：
+ *   demo 代码不加任何人为限制 · 撞的就是平台真硬限：
+ *   OR free 50 RPD · WAI 10K neurons/day · BYOK 用您 vendor key 配额 · UB 用 CF Credits 余额。
  */
 
 import { handleCacheDemo } from "./routes/cache-demo.js";
 import { handleEdgeDemo } from "./routes/edge-demo.js";
-import { handleRoutingDemo } from "./routes/routing-demo.js";
+import {
+  handleRoutingFailover,
+  handleRoutingAb,
+  handleRoutingConditional,
+  handleRoutingBudget,
+} from "./routes/routing-v2.js";
 import { handleStats } from "./routes/stats.js";
-import { handleAdvancedDemo, handleAdvancedQuota } from "./routes/advanced.js";
 import { handleObservability } from "./routes/observability.js";
+import { handleObserveGraphQL } from "./routes/observe-graphql.js";
 import { jsonError } from "./lib/respond.js";
 import type { Env } from "./types.js";
 
@@ -39,8 +40,17 @@ export default {
         if (pathname === "/api/edge-demo" && request.method === "POST") {
           return await handleEdgeDemo(request, env, ctx);
         }
-        if (pathname === "/api/routing-demo/simulate" && request.method === "POST") {
-          return await handleRoutingDemo(request, env, ctx);
+        if (pathname === "/api/routing/v2/failover" && request.method === "POST") {
+          return await handleRoutingFailover(request, env, ctx);
+        }
+        if (pathname === "/api/routing/v2/ab" && request.method === "POST") {
+          return await handleRoutingAb(request, env, ctx);
+        }
+        if (pathname === "/api/routing/v2/conditional" && request.method === "POST") {
+          return await handleRoutingConditional(request, env, ctx);
+        }
+        if (pathname === "/api/routing/v2/budget" && request.method === "POST") {
+          return await handleRoutingBudget(request, env, ctx);
         }
         if (pathname === "/api/stats" && request.method === "GET") {
           return await handleStats(request, env);
@@ -48,14 +58,8 @@ export default {
         if (pathname === "/api/observability" && request.method === "GET") {
           return await handleObservability(request, env);
         }
-        if (pathname === "/api/advanced/quota" && request.method === "GET") {
-          return await handleAdvancedQuota(request, env);
-        }
-        if (pathname === "/api/advanced/ds" && request.method === "POST") {
-          return await handleAdvancedDemo("ds", request, env, ctx);
-        }
-        if (pathname === "/api/advanced/mimo" && request.method === "POST") {
-          return await handleAdvancedDemo("mimo", request, env, ctx);
+        if (pathname === "/api/observe/graphql-demo" && request.method === "GET") {
+          return await handleObserveGraphQL(request, env);
         }
         return jsonError(404, "not_found", `unknown route: ${request.method} ${pathname}`);
       } catch (err) {

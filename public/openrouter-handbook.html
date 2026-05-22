@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenRouter 完整使用手册 · 2026年5月版</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #fafbfc;
+    --panel: #ffffff;
+    --panel-2: #f3f4f6;
+    --panel-3: #f9fafb;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #111827;
+    --text-2: #374151;
+    --muted: #6b7280;
+    --accent: #0e7490;       /* teal-700 */
+    --accent-2: #6d28d9;     /* violet-700 */
+    --green: #047857;
+    --orange: #c2410c;
+    --red: #b91c1c;
+    --yellow: #ca8a04;
+    --blue: #1d4ed8;
+    --pink: #be185d;
+    --bg-cn: #fef2f2;
+    --bg-us: #eff6ff;
+    --shadow: 0 1px 3px rgba(17,24,39,0.06);
+    --shadow-lg: 0 4px 24px rgba(17,24,39,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; line-height: 1.65; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  /* Sidebar */
+  aside {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    background: var(--panel); border-right: 1px solid var(--border);
+    padding: 28px 18px;
+  }
+  aside .logo { font-size: 18px; font-weight: 700; margin-bottom: 6px; background: linear-gradient(90deg,var(--accent),var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent;}
+  aside .sub { font-size: 12px; color: var(--muted); margin-bottom: 24px; }
+  aside nav a { display: block; padding: 8px 12px; border-radius: 6px; color: var(--text-2); font-size: 13.5px; margin-bottom: 2px; transition: background .15s, border-color .15s; border-left: 3px solid transparent;}
+  aside nav a:hover { background: var(--panel-2); color: var(--accent); text-decoration: none;}
+  aside nav a.active { background: #ecfeff; color: var(--accent); text-decoration: none; font-weight: 600; border-left-color: var(--accent);}
+  /* §8 OR vs Cloudflare 永久突出（非 active 时也要看起来比兄弟项亮）*/
+  aside nav a.featured { color: var(--accent-2); font-weight: 600; }
+  aside nav a.featured:hover { color: var(--accent-2);}
+  aside nav a.featured.active { background: #f5f3ff; color: var(--accent-2); border-left-color: var(--accent-2);}
+  aside .pill { display:inline-block; font-size:10px; padding:2px 7px; border-radius:99px; background:rgba(14,116,144,0.1); color:var(--accent); margin-left:6px;}
+  aside nav a.featured .pill { background:rgba(109,40,217,0.12); color:var(--accent-2);}
+  /* Main · 加宽到 1680px，padding 用 5vw 兼顾大屏 / 中屏；左对齐，不居中 */
+  main { padding: 48px 5vw 96px; max-width: 1680px; width: 100%;}
+  /* 段落区收窄以保阅读性；表格 / 图表 / cards 仍允许撑满 main */
+  main > section > p, main > section > h3 + p, main > section > ul, main > section > ol { max-width: 1100px; }
+  /* Win-cell 高亮（用于 Section 8 子表中胜出格）*/
+  .win-cell { background: #ecfdf5 !important; color: #173404 !important; font-weight: 600; position: relative; }
+  .win-cell::after { content: ' ⭐'; font-size: 10px; }
+  /* 表格统一对齐：所有 .matrix table 强制左对齐表头，cell 文字保持单元约定 */
+  .matrix table th { text-align: left; }
+  .matrix table th:not(:first-child), .matrix table td:not(:first-child) { text-align: center; }
+  /* CF 优势文字高亮（G 段）*/
+  .cf-win { background: #ecfdf5; color: #173404; font-weight: 700; padding: 1px 5px; border-radius: 3px; }
+  h1 { font-size: 36px; line-height: 1.2; margin-bottom: 8px; letter-spacing: -0.5px;}
+  h2 { font-size: 26px; margin: 56px 0 16px; padding-bottom: 10px; border-bottom: 2px solid var(--border); letter-spacing: -0.3px;}
+  h3 { font-size: 18px; margin: 24px 0 10px; color: var(--text); }
+  h4 { font-size: 15px; margin: 14px 0 8px; color: var(--text); }
+  p { color: var(--text-2); margin-bottom: 12px; font-size: 14.5px; }
+  ul, ol { margin-left: 20px; margin-bottom: 12px; color: var(--text-2); font-size: 14.5px; }
+  li { margin-bottom: 6px; }
+  code, pre { font-family: "JetBrains Mono", Menlo, monospace; }
+  code { background: var(--panel-2); padding: 2px 6px; border-radius: 4px; font-size: 13px; color: var(--pink);}
+  pre { background: #1e293b; border: 1px solid #334155; padding: 16px 18px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; margin: 12px 0 20px; color: #e2e8f0;}
+  pre code { background: transparent; padding: 0; color: #e2e8f0;}
+  .hero { background: linear-gradient(135deg, #f0fdfa 0%, #f5f3ff 100%); border: 1px solid var(--border); border-radius: 14px; padding: 32px; margin-bottom: 28px; box-shadow: var(--shadow-lg);}
+  .hero .tagline { color: var(--text-2); font-size: 15px; max-width: 760px; }
+  .badges { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 5px 12px; border-radius: 99px; background: var(--panel); border: 1px solid var(--border); color: var(--muted); box-shadow: var(--shadow);}
+  .badge.green { color: var(--green); border-color: rgba(4,120,87,0.25); background: #ecfdf5;}
+  .badge.blue { color: var(--blue); border-color: rgba(29,78,216,0.25); background: #eff6ff;}
+  .badge.orange { color: var(--orange); border-color: rgba(194,65,12,0.25); background: #fff7ed;}
+  .badge.violet { color: var(--accent-2); border-color: rgba(109,40,217,0.25); background: #f5f3ff;}
+  /* Card grid */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 14px; margin: 16px 0 24px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; box-shadow: var(--shadow); transition: box-shadow .15s, transform .15s;}
+  .card:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px);}
+  .card .icon { font-size: 22px; margin-bottom: 8px;}
+  .card h4 { margin: 0 0 6px; color: var(--text); font-size: 15px;}
+  .card p { color: var(--muted); font-size: 13px; margin: 0;}
+  /* Table */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 14px 0 22px; background: var(--panel); box-shadow: var(--shadow);}
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px;}
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border);}
+  th { background: var(--panel-2); color: var(--text-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover { background: #e5e7eb; }
+  th.no-sort { cursor: default; }
+  th .sort-icon { color: var(--muted); margin-left: 4px; font-size: 10px; }
+  tbody tr:hover { background: var(--panel-3); }
+  tbody tr:last-child td { border-bottom: none; }
+  td .vendor { font-size: 11px; color: var(--muted); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: "JetBrains Mono", monospace; white-space: nowrap; }
+  /* TOP table: force single-line cells */
+  #top20-table td, #top20-table th { white-space: nowrap; }
+  #top20-table td code { font-size: 12px; }
+  td.diff-up { color: var(--red); font-weight: 600; }
+  td.diff-down { color: var(--green); font-weight: 600; }
+  td.diff-same { color: var(--muted); }
+  td.na { color: var(--muted); font-style: italic; font-size: 12px; }
+  .tag { display: inline-block; font-size: 10.5px; padding: 2px 7px; border-radius: 99px; background: var(--panel-2); border:1px solid var(--border); color: var(--muted); margin-left:6px;}
+  .tag.cn { color:var(--red); border-color: rgba(185,28,28,0.25); background: var(--bg-cn);}
+  .tag.us { color:var(--blue); border-color: rgba(29,78,216,0.25); background: var(--bg-us);}
+  .tag.preview { color: var(--yellow); border-color: rgba(202,138,4,0.3); background: #fef9c3;}
+  .tag.free { color: var(--green); border-color: rgba(4,120,87,0.25); background: #ecfdf5;}
+  /* Chart wrappers */
+  .chart-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 22px; margin: 18px 0; box-shadow: var(--shadow);}
+  .chart-box h3 { margin-top: 0; font-size: 15px; color: var(--text); font-weight: 600; }
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px;}
+  @media (max-width: 1000px) { .chart-grid { grid-template-columns: 1fr; } }
+  /* Comparison matrix */
+  .matrix th:first-child, .matrix td:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; font-weight: 600;}
+  .matrix th:first-child { background: var(--panel-2); }
+  .check { color: var(--green); font-weight: bold; }
+  .cross { color: var(--red); font-weight: bold; }
+  .partial { color: var(--orange); }
+  /* Decision flow */
+  .flow { display: grid; gap: 10px; }
+  .flow-row { display: grid; grid-template-columns: 220px 1fr; align-items: center; gap: 14px; padding: 14px 16px; background: var(--panel); border-radius: 8px; border: 1px solid var(--border); box-shadow: var(--shadow);}
+  .flow-row .label { font-weight: 600; color: var(--accent); font-size: 13.5px; }
+  .flow-row p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  /* Tabs for code */
+  .tabs { display: flex; gap: 4px; margin-bottom: -1px; }
+  .tab-btn { background: var(--panel); border: 1px solid var(--border); border-bottom: 1px solid transparent; padding: 7px 14px; cursor: pointer; color: var(--text-2); font-size: 12.5px; border-radius: 6px 6px 0 0; font-family: inherit;}
+  .tab-btn.active { background: #1e293b; color: #e2e8f0; border-color: #1e293b;}
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .tab-content pre { border-radius: 0 8px 8px 8px; margin-top: 0; }
+  /* Callout */
+  .callout { background: #ecfeff; border-left: 3px solid var(--accent); padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 14px 0; font-size: 13.5px; color: var(--text-2); }
+  .callout.warn { background: #fff7ed; border-color: var(--orange); }
+  .callout.danger { background: #fef2f2; border-color: var(--red); }
+  .callout.good { background: #ecfdf5; border-color: var(--green); }
+  .callout strong { color: var(--text); }
+  /* Stat boxes */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 24px; }
+  .stat { background: var(--panel); border:1px solid var(--border); border-radius:10px; padding:18px; box-shadow: var(--shadow);}
+  .stat .num { font-size: 26px; font-weight: 700; background: linear-gradient(90deg,var(--accent),var(--accent-2)); -webkit-background-clip:text; background-clip:text; color: transparent;}
+  .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 4px;}
+  @media (max-width: 700px) { .stats { grid-template-columns: 1fr 1fr; } }
+  /* Filter buttons */
+  .filter-row { display:flex; gap:8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center;}
+  .filter-btn { background: var(--panel); border: 1px solid var(--border); padding: 6px 12px; cursor: pointer; color: var(--text-2); font-size: 12px; border-radius: 99px; font-family: inherit; transition: all .15s;}
+  .filter-btn:hover { border-color: var(--accent); color: var(--accent);}
+  .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600;}
+  .filter-row .label { color: var(--muted); font-size: 12px; margin-right: 4px;}
+  /* VS comparison block */
+  .vs-block { display: grid; grid-template-columns: 1fr 60px 1fr; gap: 0; margin: 18px 0; }
+  .vs-col { background: var(--panel); border: 1px solid var(--border); padding: 22px; box-shadow: var(--shadow);}
+  .vs-col:first-child { border-radius: 10px 0 0 10px; border-right: none;}
+  .vs-col:last-child { border-radius: 0 10px 10px 0; border-left: none;}
+  .vs-col.or { background: linear-gradient(180deg, #f0fdfa 0%, #fff 100%); }
+  .vs-col.cf { background: linear-gradient(180deg, #fff7ed 0%, #fff 100%); }
+  .vs-col h4 { margin-top: 0; font-size: 16px; color: var(--text);}
+  .vs-col .logo-box { font-size: 13px; color: var(--muted); margin-bottom: 6px;}
+  .vs-col ul { margin: 8px 0 0 18px; font-size: 13px;}
+  .vs-divider { display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: var(--muted); background: var(--bg);}
+  /* Responsive sidebar */
+  @media (max-width: 1000px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: relative; height: auto; }
+    main { padding: 24px; }
+    .vs-block { grid-template-columns: 1fr; }
+    .vs-col:first-child, .vs-col:last-child { border-radius: 10px; border: 1px solid var(--border); margin-bottom: 8px;}
+    .vs-divider { padding: 8px; }
+  }
+  /* Footer */
+  footer { margin-top: 60px; padding-top: 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  footer a { color: var(--muted); text-decoration: underline; }
+  /* Category section for grouped matrix */
+  .cat-section { margin: 22px 0 32px; }
+  .cat-header { display: flex; align-items: baseline; gap: 12px; padding: 14px 18px; background: linear-gradient(90deg, #f0fdfa 0%, #ffffff 80%); border-left: 4px solid var(--accent); border-radius: 8px 8px 0 0; border: 1px solid var(--border); border-bottom: none;}
+  .cat-header .cat-icon { font-size: 22px; }
+  .cat-header h4 { margin: 0; font-size: 16px; color: var(--text);}
+  .cat-header .cat-desc { color: var(--muted); font-size: 13px; flex: 1; }
+  .cat-section.cost .cat-header { background: linear-gradient(90deg, #fff7ed 0%, #ffffff 80%); border-left-color: var(--orange);}
+  .cat-section.dev .cat-header { background: linear-gradient(90deg, #eff6ff 0%, #ffffff 80%); border-left-color: var(--blue);}
+  .cat-section.gov .cat-header { background: linear-gradient(90deg, #f5f3ff 0%, #ffffff 80%); border-left-color: var(--accent-2);}
+  .cat-section.perf .cat-header { background: linear-gradient(90deg, #fef9c3 0%, #ffffff 80%); border-left-color: var(--yellow);}
+  .cat-section.comply .cat-header { background: linear-gradient(90deg, #ecfdf5 0%, #ffffff 80%); border-left-color: var(--green);}
+  .cat-section .table-wrap { margin: 0; border-radius: 0 0 8px 8px; border-top: none;}
+  .sub-block { margin: 16px 14px 4px; padding: 14px 16px; background: var(--panel-3); border-left: 3px solid var(--border-strong); border-radius: 0 8px 8px 0;}
+  .sub-block .sub-title { font-size: 13px; font-weight: 700; color: var(--text-2); margin-bottom: 8px; letter-spacing: 0.3px;}
+  .sub-block .sub-title .sub-tag { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 6px;}
+  /* Verdict block */
+  .verdict { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+  .verdict .v { padding: 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); box-shadow: var(--shadow);}
+  .verdict .v.or { border-top: 3px solid var(--accent);}
+  .verdict .v.cf { border-top: 3px solid var(--orange);}
+  .verdict .v.both { border-top: 3px solid var(--accent-2);}
+  .verdict h4 { margin-top: 0; }
+  .verdict ul { font-size: 13px; margin: 8px 0 0 18px;}
+  @media (max-width: 800px) { .verdict { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="logo">OpenRouter 手册</div>
+  <div class="sub">2026年5月版 · 完整指南</div>
+  <nav>
+    <a href="#intro" class="nav-link">1. 什么是 OpenRouter</a>
+    <a href="#quickstart" class="nav-link">2. 快速上手</a>
+    <a href="#features" class="nav-link">3. 核心功能</a>
+    <a href="#usecases" class="nav-link">4. 使用场景</a>
+    <a href="#top20" class="nav-link">5. 五月 TOP 30 模型 <span class="pill">价格对照</span></a>
+    <a href="#price-vs-direct" class="nav-link">6. 与原生 API 价差</a>
+    <a href="#competitors" class="nav-link">7. 竞品全景对比</a>
+    <a href="#cf-deep" class="nav-link featured">8. OR vs Cloudflare <span class="pill">深度</span></a>
+    <a href="#decision" class="nav-link">9. 决策指南</a>
+    <a href="#pitfalls" class="nav-link">10. 常见陷阱</a>
+    <a href="#refs" class="nav-link">11. 参考来源</a>
+  </nav>
+</aside>
+<main>
+  <div class="hero">
+    <h1>OpenRouter 完整使用手册</h1>
+    <p class="tagline">一份按官方文档校对的 OpenRouter / Cloudflare 对比手册。怎么用、什么时候用、价格怎么算、与 Cloudflare AI Gateway / Workers AI / Bedrock / LiteLLM 等的真实差异。</p>
+    <div class="badges">
+      <span class="badge green">官方文档校对</span>
+      <span class="badge blue">OpenAI SDK 兼容</span>
+      <span class="badge orange">PAYG 5.5% 平台费</span>
+      <span class="badge violet">抓取日 2026-05-18</span>
+    </div>
+  </div>
+
+  <div class="callout warn"><strong>📐 本手册数据动态性说明</strong>。模型数量、免费模型清单、token 单价、provider 列表、rate limits、上下文长度都是<strong>实时变化数据</strong>。本手册所有引用值均带<strong>抓取日期（2026-05-18）</strong>。<br><br>事实层依据严格限定为：① OpenRouter 官方文档与 <code>/api/v1/models</code> 等 API ② Cloudflare 官方文档（Workers AI / AI Gateway 各子页）③ 模型方官方价格页。第三方价格站 / 评测文章 / 自媒体只作背景，不进入事实层。手册末尾的"<a href="#refs">官方参考来源</a>"列出全部一手出处。</div>
+
+  <!-- 1. INTRO -->
+  <section id="intro">
+    <h2>1. 什么是 OpenRouter</h2>
+    <p>OpenRouter 是一个 <strong>AI 模型聚合 & 路由网关</strong>。它本身不训练也不托管模型，而是把全球数十家厂商（OpenAI、Anthropic、Google、xAI、Meta、DeepSeek、阿里、Moonshot、智谱、腾讯、小米等）的 400+ 模型统一封装在 <strong>一个 OpenAI 兼容的 API</strong> 后面。开发者只需一个密钥、一份账单，就能调用任意一家的任意模型，并享受自动 fallback、统一日志、按 token 计费。</p>
+
+    <div class="stats">
+      <div class="stat"><div class="num">400+</div><div class="lbl">支持的模型数</div></div>
+      <div class="stat"><div class="num">60+</div><div class="lbl">上游推理服务商</div></div>
+      <div class="stat"><div class="num">20T</div><div class="lbl">每周路由 token 数</div></div>
+      <div class="stat"><div class="num">5.5%</div><div class="lbl">PAYG 平台手续费</div></div>
+    </div>
+
+    <h3>它解决 / 不解决什么</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0 24px;">
+      <div style="background: #ecfdf5; border-left: 4px solid var(--green); border-radius: 0 10px 10px 0; padding: 18px 20px;">
+        <div style="font-size: 13px; font-weight: 700; color: var(--green); margin-bottom: 10px; letter-spacing: 0.5px;">✓ 解决</div>
+        <ul style="margin: 0; padding-left: 18px; font-size: 14px; color: var(--text-2); line-height: 1.7;">
+          <li><strong>密钥地狱</strong> — 一个 Bearer token 通 60+ provider</li>
+          <li><strong>厂商断流</strong> — 自动 fallback 到次优 provider</li>
+          <li><strong>模型尝鲜</strong> — 新模型上线日同步可调（含 Qwen / Kimi / GLM / MiMo / Hy3 等）</li>
+          <li><strong>地域可用性</strong> — 国产 + 海外厂商同一调用层</li>
+        </ul>
+      </div>
+      <div style="background: var(--panel-2); border-left: 4px solid var(--muted); border-radius: 0 10px 10px 0; padding: 18px 20px;">
+        <div style="font-size: 13px; font-weight: 700; color: var(--text-2); margin-bottom: 10px; letter-spacing: 0.5px;">✗ 不解决</div>
+        <ul style="margin: 0; padding-left: 18px; font-size: 14px; color: var(--muted); line-height: 1.7;">
+          <li><strong>Token 单价</strong> — 上游涨价它也跟着涨</li>
+          <li><strong>GPU / 精调 / 自托管</strong> — 开源模型由 Together / Fireworks / DeepInfra 等实际跑</li>
+          <li><strong>原生 SDK 高级特性</strong> — Anthropic prompt caching tier、OpenAI Realtime / Assistants 等高层封装</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>❓ FAQ</h3>
+    <div class="cards" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="card"><div class="icon">📚</div><h4>有开源模型吗？</h4><p>有，且很多。Llama / Qwen / DeepSeek / Mistral / GLM / gpt-oss / Nemotron 等加起来 200+ 个。</p></div>
+      <div class="card"><div class="icon">⚙️</div><h4>算力跑在哪？</h4><p>OR 不买卡 — 路由给 60+ 第三方推理 provider：DeepInfra / Together / Fireworks / Lepton / Nebius / NIM / Groq / Cerebras 等。</p></div>
+      <div class="card"><div class="icon">🆓</div><h4>能免费用吗？</h4><p>Free plan：25+ free models / 50 reqs/day；<code>:free</code> 上限 20 req/min；≥10 credits 后 1,000 reqs/day（2026-05-18）。</p></div>
+      <div class="card"><div class="icon">💸</div><h4>开源模型多便宜？</h4><p>Llama 3.3 70B 在 DeepInfra/Together 端口常年 ~$0.12 / $0.30。<code>sort: price</code> 还能更低，比闭源 API 便宜。</p></div>
+    </div>
+    <div class="callout"><strong>类比：</strong>OR 像 "AI 模型菜市场" — 摊位（DeepInfra 等）真正拿货，OR 发统一会员卡、收摊位费、做担保。</div>
+  </section>
+
+  <!-- 2. QUICKSTART -->
+  <section id="quickstart">
+    <h2>2. 快速上手（5 分钟）</h2>
+
+    <!-- 3-step visual flow -->
+    <div style="display: grid; grid-template-columns: 1fr 28px 1fr 28px 1fr; gap: 8px; align-items: stretch; margin: 16px 0 24px;">
+      <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 1px;">STEP 1</div>
+        <div style="font-size: 15px; font-weight: 600; margin-top: 6px;">注册 + 生成 Key</div>
+        <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px;"><code>openrouter.ai</code> → Account → Keys → <code>sk-or-v1-...</code></div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 22px; font-weight: 300;">→</div>
+      <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 1px;">STEP 2</div>
+        <div style="font-size: 15px; font-weight: 600; margin-top: 6px;">充值（可选）</div>
+        <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px;">信用卡 <strong style="color:var(--orange);">5.5%</strong> / 加密币 5% 手续费；或先用免费 tier 25+ models / 50 RPD</div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 22px; font-weight: 300;">→</div>
+      <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 1px;">STEP 3</div>
+        <div style="font-size: 15px; font-weight: 600; margin-top: 6px;">改 baseURL 即可</div>
+        <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px;"><code>https://openrouter.ai/api/v1</code> — 其他用法与 OpenAI 完全一致</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="curl">cURL</button>
+      <button class="tab-btn" data-tab="py">Python (openai SDK)</button>
+      <button class="tab-btn" data-tab="ts">TypeScript</button>
+      <button class="tab-btn" data-tab="route">指定路由策略</button>
+    </div>
+
+    <div class="tab-content active" id="tab-curl">
+<pre><code>curl https://openrouter.ai/api/v1/chat/completions \
+  -H "Authorization: Bearer $OPENROUTER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "anthropic/claude-sonnet-4.6",
+    "messages": [
+      {"role": "user", "content": "用一句话解释 OpenRouter"}
+    ]
+  }'</code></pre>
+    </div>
+
+    <div class="tab-content" id="tab-py">
+<pre><code>from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.environ["OPENROUTER_API_KEY"],
+)
+
+resp = client.chat.completions.create(
+    model="anthropic/claude-sonnet-4.6",
+    messages=[{"role": "user", "content": "Hello"}],
+    extra_headers={
+        "HTTP-Referer": "https://yourapp.com",   # 出现在 OpenRouter app 榜
+        "X-Title": "Your App Name",
+    },
+)
+print(resp.choices[0].message.content)</code></pre>
+    </div>
+
+    <div class="tab-content" id="tab-ts">
+<pre><code>import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://openrouter.ai/api/v1",
+  apiKey: process.env.OPENROUTER_API_KEY,
+});
+
+const res = await client.chat.completions.create({
+  model: "openai/gpt-5",
+  messages: [{ role: "user", content: "Hi" }],
+  stream: true,                       // SSE 流式
+});
+
+for await (const chunk of res) {
+  process.stdout.write(chunk.choices[0]?.delta?.content ?? "");
+}</code></pre>
+    </div>
+
+    <div class="tab-content" id="tab-route">
+<pre><code>{
+  "model": "meta-llama/llama-3.3-70b-instruct",
+  "provider": {
+    "order": ["together", "fireworks", "deepinfra"],
+    "allow_fallbacks": false,
+    "data_collection": "deny",
+    "zdr": true,
+    "require_parameters": true,
+    "sort": "throughput",
+    "max_price": { "prompt": 0.5, "completion": 1.5 }
+  },
+  "messages": [
+    { "role": "user", "content": "Hello" }
+  ]
+}</code></pre>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:8px;">关键参数说明（在 JSON 块外，因为 JSON 不支持注释）：</p>
+      <ul style="font-size:12.5px;color:var(--text-2);">
+        <li><code>provider.order</code> 用 OR 模型页 copy 的<strong>小写 slug</strong>。它是优先级，<strong>不锁定</strong>，仍可能 fallback。</li>
+        <li><code>allow_fallbacks: false</code> 不允许偏离指定 order；如需完全锁定单一 provider 用 <code>provider.only</code>。</li>
+        <li><code>data_collection: "deny"</code> 排除可能 store / train 的 provider — <strong>不等于</strong> ZDR。</li>
+        <li><code>zdr: true</code> 强制 ZDR endpoint；与 <code>data_collection</code> 并存最稳。</li>
+        <li><code>require_parameters: true</code> 不支持指定参数的 provider 被跳过（如 <code>tools</code>、<code>response_format</code>）。</li>
+        <li><code>sort</code> 显式排序会禁用默认 load balancing，按指定属性排序，但<strong>仍会考虑近期 outage</strong>。</li>
+        <li><code>max_price</code> 单价超阈值的 provider 直接跳过，支持 prompt / completion / request / image 分别限价。</li>
+      </ul>
+      <p style="font-size:12.5px;color:var(--muted);">依据：<a href="https://openrouter.ai/docs/guides/routing/provider-selection" target="_blank">Provider Routing</a>。</p>
+    </div>
+
+    <div class="callout"><strong>关于 <code>openrouter/auto</code>：</strong>OpenRouter 会按请求选择一个合适的模型，<strong>选择由 OR 内部启发式决定且可能变化</strong>，适合 demo / 探索；生产关键路径建议显式选定 model id 并记录版本。依据：<a href="https://openrouter.ai/openrouter/auto" target="_blank">Auto Router</a>。</div>
+  </section>
+
+  <!-- 3. FEATURES -->
+  <section id="features">
+    <h2>3. 核心功能</h2>
+    <div class="cards" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="card"><div class="icon">🔑</div><h4>BYOK</h4><p style="font-size:12.5px;">托管自己 vendor key，前 1M req/月免费，超出 5%</p></div>
+      <div class="card"><div class="icon">🛡️</div><h4>Provider Routing</h4><p style="font-size:12.5px;">指定 provider 优先级 + 排序（price / throughput / latency）+ fallback</p></div>
+      <div class="card"><div class="icon">🔁</div><h4>自动 Fallback</h4><p style="font-size:12.5px;">上游 5xx / 限流时自动切到下一家</p></div>
+      <div class="card"><div class="icon">🔒</div><h4>Zero Data Retention</h4><p style="font-size:12.5px;">单次请求设 <code>zdr: true</code> 强制走 ZDR endpoint</p></div>
+      <div class="card"><div class="icon">📊</div><h4>统一计费 & 监控</h4><p style="font-size:12.5px;">一张账单，按 app / key 拆分用量、P50/P95 延迟</p></div>
+      <div class="card"><div class="icon">🌐</div><h4>OpenAI 兼容</h4><p style="font-size:12.5px;">chat/completions、tools、streaming、structured outputs 全兼容</p></div>
+      <div class="card"><div class="icon">🎁</div><h4>Free Tier</h4><p style="font-size:12.5px;">25+ free models / 50 RPD（≥10 credits 后 1000/RPD）</p></div>
+      <div class="card"><div class="icon">🏆</div><h4>App 榜 / 模型排行</h4><p style="font-size:12.5px;">实时用量榜 + 应用榜，看行业风向</p></div>
+    </div>
+  </section>
+
+  <!-- 4. USE CASES -->
+  <section id="usecases">
+    <h2>4. 典型使用场景</h2>
+    <style>
+      .usecase-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 14px 0 22px; }
+      @media (max-width: 1400px) { .usecase-row { grid-template-columns: repeat(3, 1fr); } }
+      @media (max-width: 900px)  { .usecase-row { grid-template-columns: repeat(2, 1fr); } }
+      .usecase-row .card { margin: 0; padding: 14px 12px; }
+      .usecase-row .card p { font-size: 12.5px; line-height: 1.55;}
+    </style>
+    <div class="usecase-row">
+      <div class="card"><div class="icon">🤖</div><h4>多模型 Agent</h4><p>Cursor / Cline / OpenClaw / Hermes 等用 OR — 让用户自选模型</p></div>
+      <div class="card"><div class="icon">🚀</div><h4>初创 MVP</h4><p>一张卡 + 一个 key 就能跑通 GPT-5 / Claude / DeepSeek 对比</p></div>
+      <div class="card"><div class="icon">📈</div><h4>批量任务</h4><p><code>sort: price</code> 走当下便宜 provider，适合摘要 / 分类 / 嵌入</p></div>
+      <div class="card"><div class="icon">🧪</div><h4>A/B 评估</h4><p>同一 prompt 一键切 10 个模型对比，不用开 10 个账号</p></div>
+      <div class="card"><div class="icon">🌏</div><h4>跨地域</h4><p>同时调美西 OpenAI 与国产 Qwen / Kimi，按区域分发</p></div>
+      <div class="card"><div class="icon">🆓</div><h4>个人 / RP</h4><p>玩 Sonnet / Opus / Gemini 付费模型，避免被单厂封号</p></div>
+    </div>
+  </section>
+
+  <!-- 5. OR Top 30 with vendor/OR/CF arrow comparison -->
+  <section id="top20">
+    <h2>5. 五月 OpenRouter TOP 30 模型 · 价格对照</h2>
+
+    <!-- Hero stats -->
+    <div class="stats" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 14px;">
+      <div class="stat"><div class="num">30</div><div class="lbl">OR 主流模型</div></div>
+      <div class="stat"><div class="num" style="background:none;-webkit-background-clip:initial;color:var(--green);">~5</div><div class="lbl">含 WAI 双重托管</div></div>
+      <div class="stat"><div class="num" style="background:none;-webkit-background-clip:initial;color:var(--accent);">不加价</div><div class="lbl">OR / CF AIG BYOK 均 0% mark-up</div></div>
+      <div class="stat"><div class="num">$0.05–$25</div><div class="lbl">$/M output 区间</div></div>
+    </div>
+
+    <div class="callout warn" style="margin-bottom: 16px;">
+      <strong>读表（抓取日 2026-05-18）：</strong>
+      ① <strong>Vendor 官方</strong>仅引用模型方公开 pricing 页，否则 <code>—</code>。
+      ② <strong>OR 价</strong>来自 <code>/v1/models</code>，与 vendor 对比用箭头：<span style="color:var(--red);font-weight:600;">↑ 红色</span> = OR 加价 / <span style="color:var(--green);font-weight:600;">↓ 绿色</span> = OR 便宜 / 灰 <code>=</code> = 持平。
+      ③ <strong>CF 价</strong>：WAI 托管的标 ⭐ + WAI 价；其余走 AIG 透传（vendor list，0 加价）。
+    </div>
+
+    <!-- AIG 4 paths -->
+    <h3 style="margin-top: 18px;">CF AI Gateway 接入闭源 / 第三方模型的 4 种路径</h3>
+    <div class="cards" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="card" style="border-top:3px solid var(--green);"><div class="icon">📦</div><h4>① built-in provider</h4><p style="font-size:12.5px;">AIG 内置 vendor（OpenAI / Anthropic / Google / xAI / Groq 等），URL 选 provider 即代理</p></div>
+      <div class="card" style="border-top:3px solid var(--accent);"><div class="icon">🔑</div><h4>② BYOK</h4><p style="font-size:12.5px;">自带 vendor key，账单 vendor 直收，<strong>CF 不收手续费</strong></p></div>
+      <div class="card" style="border-top:3px solid var(--accent-2);"><div class="icon">💳</div><h4>③ Unified Billing</h4><p style="font-size:12.5px;">CF 代管 + 出账，按 vendor list 计；<strong style="color:var(--red);">充值 5% 手续费</strong>（用户实测）</p></div>
+      <div class="card" style="border-top:3px solid var(--orange);"><div class="icon">🔧</div><h4>④ Custom Provider</h4><p style="font-size:12.5px;">任意 OpenAI-compatible 端点。国产模型（Qwen / Kimi / GLM / Hy3 / MiMo）走这条</p></div>
+    </div>
+
+    <div class="filter-row">
+      <span class="label">筛选：</span>
+      <button class="filter-btn active" data-filter="all">全部</button>
+      <button class="filter-btn" data-filter="orWai">⭐ WAI 也托管</button>
+      <button class="filter-btn" data-filter="us">🇺🇸 美国系</button>
+      <button class="filter-btn" data-filter="cn">🇨🇳 中国系</button>
+      <button class="filter-btn" data-filter="cheap">💰 便宜（混合 ≤ $1）</button>
+      <button class="filter-btn" data-filter="frontier">🚀 前沿旗舰</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="top20-table">
+        <thead>
+          <tr>
+            <th data-sort="rank">#<span class="sort-icon">▲</span></th>
+            <th data-sort="model">Model ID</th>
+            <th data-sort="vendor">厂商</th>
+            <th class="no-sort">Vendor 官方</th>
+            <th data-sort="orOut" class="num">OpenRouter</th>
+            <th class="no-sort">Cloudflare</th>
+          </tr>
+        </thead>
+        <tbody id="top20-body"></tbody>
+      </table>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-box">
+        <h3>📈 OR 单价散点（输入 vs 输出，log-log）</h3>
+        <canvas id="chart-scatter"></canvas>
+      </div>
+      <div class="chart-box">
+        <h3>💰 月度成本（10M in + 30M out，OR 单价）</h3>
+        <canvas id="chart-monthly"></canvas>
+      </div>
+    </div>
+
+    <div class="callout"><strong>结论：</strong>OR 对绝大多数模型 <strong>不加价</strong>（=）；DeepSeek 等通过第三方 provider 拼盘的模型，OR 价与 vendor 直连价不一致（拼盘价拆开看输入 / 输出）。CF AIG BYOK 路径 0 手续费透传 vendor 价；UB 路径有 5% 充值费。来源：<a href="https://openrouter.ai/pricing" target="_blank">OR Pricing</a> · <a href="https://developers.cloudflare.com/ai-gateway/usage/providers/" target="_blank">AIG Providers</a> · <a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">WAI Pricing</a>。</div>
+  </section>
+
+  <!-- 6. OR vs vendor official price -->
+  <section id="price-vs-direct">
+    <h2>6. OpenRouter catalog 价 vs 模型方官方价</h2>
+    <p>OpenRouter 官方表述：<strong>不对 provider pricing 加价（不 mark up）</strong>；用户付的是 catalog price + PAYG 5.5% 平台费（或 BYOK 5% 等价费）。下表逐行用<strong>模型方官方价格页</strong>校对，没有可引用官方页的行标注 <code>需 vendor pricing 引用</code>。</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Model ID</th><th class="num">OpenRouter <code>/v1/models</code><br>(2026-05-18)</th><th class="num">Vendor 官方页价格</th><th>差异 / 备注</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>openai/gpt-5</code></td><td class="num">$1.25 / $10.00</td><td class="num">$1.25 / $10.00 <a href="https://openai.com/api/pricing/" target="_blank">↗</a></td><td class="diff-same">持平（vendor 官方页核对）</td></tr>
+          <tr><td><code>anthropic/claude-sonnet-4.6</code></td><td class="num">$3.00 / $15.00</td><td class="num">$3.00 / $15.00 <a href="https://www.anthropic.com/pricing" target="_blank">↗</a></td><td class="diff-same">持平</td></tr>
+          <tr><td><code>anthropic/claude-opus-4.7</code></td><td class="num">$5.00 / $25.00</td><td class="num">$5.00 / $25.00 <a href="https://www.anthropic.com/pricing" target="_blank">↗</a></td><td class="diff-same">持平</td></tr>
+          <tr><td><code>anthropic/claude-haiku-4.5</code></td><td class="num">$1.00 / $5.00</td><td class="num">$1.00 / $5.00 <a href="https://www.anthropic.com/pricing" target="_blank">↗</a></td><td class="diff-same">持平</td></tr>
+          <tr><td><code>google/gemini-2.5-flash</code></td><td class="num">$0.30 / $2.50</td><td class="num"><a href="https://ai.google.dev/pricing" target="_blank">见 Google AI Pricing ↗</a></td><td>以 Google AI Pricing 页当日为准</td></tr>
+          <tr><td><code>deepseek/deepseek-v4-pro</code></td><td class="num">$0.435 / $0.87</td><td class="num"><a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank">见 DeepSeek Pricing ↗</a></td><td>不同 provider endpoint 价格不同，须以 OR <code>usage</code> 字段核对实际产生</td></tr>
+          <tr><td><code>meta-llama/llama-3.3-70b-instruct</code></td><td class="num">$0.12 / $0.30（多 provider 浮动）</td><td class="num"><span class="na">vendor 不卖 API</span></td><td>开源模型，无 vendor 官方价</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:12px;color:var(--muted);">这张表只保留"能引用到官方 vendor pricing 页"的行；其它 TOP 20 模型的 vendor 价格请见各厂商 pricing 页，本手册不二手转引。OR 单价以 <code>/v1/models</code> API 返回为准（抓取日 2026-05-18）。</p>
+
+    <h3>真实账单结构（月 $1,000 token 消费 · 5 种接入路径对照）</h3>
+    <div class="chart-box"><canvas id="chart-cost-structure" height="140"></canvas></div>
+    <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 14px 18px; margin-top: 12px; font-size: 13px; color: var(--text-2); line-height: 1.7;">
+      <strong>百分比依据：</strong>
+      OR PAYG <strong style="color:var(--orange);">5.5%</strong>（<a href="https://openrouter.ai/pricing" target="_blank">OR Pricing</a>）；
+      <span style="background:#fef2f2;color:var(--red);font-weight:700;padding:2px 6px;border-radius:4px;">OR BYOK 前 1M req/月免费，超出按等价 5%</span>（<a href="https://openrouter.ai/docs/guides/overview/auth/byok" target="_blank">OR BYOK</a>）；
+      CF AI Gateway BYOK <strong style="color:var(--green);">0%</strong>（<a href="https://developers.cloudflare.com/ai-gateway/reference/pricing/" target="_blank">AIG Pricing</a>）；
+      <strong style="color:var(--orange);">CF Unified Billing 5%</strong>（用户充值页面实测，2026-05-18；官方文档仅写"transaction convenience fee"未列具体 %，以 CF billing 实际显示为准 — <a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank">UB 文档</a>）。
+    </div>
+  </section>
+
+  <!-- 7. COMPETITORS -->
+  <section id="competitors">
+    <h2>7. 竞品全景对比</h2>
+    <p>把市场上和 OpenRouter 直接 / 间接竞争的玩家分成 5 类。每一类解决的问题不同，选错类别比选错产品更致命。</p>
+
+    <h3>类别速览</h3>
+    <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0 22px;">
+      <div class="card" style="margin:0;"><div class="icon">🏛️</div><h4>原生 API 厂商</h4><p style="font-size:12.5px;">OpenAI / Anthropic / Google / xAI — 最深特性、最低单价、逐家集成</p></div>
+      <div class="card" style="margin:0;"><div class="icon">🔀</div><h4>聚合 / 路由网关</h4><p style="font-size:12.5px;">OpenRouter / LiteLLM / Portkey / Helicone — 解决"多家整合"</p></div>
+      <div class="card" style="margin:0;"><div class="icon">⚡</div><h4>推理服务商</h4><p style="font-size:12.5px;">Together / Fireworks / Groq / DeepInfra — 开源 LLM 物理后端</p></div>
+      <div class="card" style="margin:0;"><div class="icon">☁️</div><h4>云厂商托管</h4><p style="font-size:12.5px;">AWS Bedrock / Azure OpenAI / Vertex / CF Workers AI — 嵌进云体系</p></div>
+      <div class="card" style="margin:0;"><div class="icon">🛠️</div><h4>开源自托管</h4><p style="font-size:12.5px;">Ollama / vLLM / LiteLLM Proxy — 自己机房，零厂商风险</p></div>
+    </div>
+    <style>@media (max-width: 1400px) { #competitors > div[style*="grid-template-columns: repeat(5"] { grid-template-columns: repeat(3, 1fr) !important; } }</style>
+
+    <h3>能力矩阵</h3>
+    <p style="font-size:12.5px;color:var(--muted);">圆点：<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--green);vertical-align:middle;"></span> 原生 · <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--orange);vertical-align:middle;"></span> 部分/需配置 · <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--red);vertical-align:middle;"></span> 不支持。具体说明见每行下方 tips。</p>
+    <style>
+      .cap-dot{display:inline-block;width:18px;height:18px;border-radius:50%;color:white;font-size:11px;font-weight:600;line-height:18px;text-align:center;}
+      .cap-yes{background:var(--green);}.cap-mid{background:var(--orange);}.cap-no{background:var(--red);}.cap-na{background:var(--muted);}
+      .matrix-v2 td, .matrix-v2 th{text-align:center;padding:8px 6px;font-size:12px;}
+      .matrix-v2 td:first-child, .matrix-v2 th:first-child{text-align:left;font-weight:600;}
+      .matrix-tips{font-size:11.5px;color:var(--muted);margin:8px 0 18px;padding:10px 14px;background:var(--panel-3);border-radius:6px;}
+      .matrix-tips strong{color:var(--text-2);}
+    </style>
+    <style>
+      .matrix-v2 th.cf-col, .matrix-v2 td.cf-col { background: #ecfdf5; }
+      .matrix-v2 th.or-col, .matrix-v2 td.or-col { background: #ecfeff; }
+    </style>
+    <div class="table-wrap matrix matrix-v2">
+      <table>
+        <thead>
+          <tr>
+            <th>能力</th>
+            <th class="cf-col">⭐ Cloudflare<br>(WAI + AIG)</th>
+            <th class="or-col">⭐ OpenRouter</th>
+            <th>原生 OpenAI<br>/ Anthropic</th>
+            <th>Together<br>/ Fireworks</th>
+            <th>Groq</th>
+            <th>AWS<br>Bedrock</th>
+            <th>Azure<br>OpenAI</th>
+            <th>LiteLLM<br>自托管</th>
+            <th>Ollama<br>本地</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>支持 GPT-5 / Claude / Gemini 闭源</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-no">✗</span></td></tr>
+          <tr><td>支持开源 Llama / DeepSeek / Qwen</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td></tr>
+          <tr><td>单一 API key</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td></tr>
+          <tr><td>自动 fallback / 跨 provider</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-no">✗</span></td></tr>
+          <tr><td>透传定价（无加价）</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td></tr>
+          <tr><td>BYOK 支持</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-na">N/A</span></td><td><span class="cap-dot cap-na">N/A</span></td><td><span class="cap-dot cap-na">N/A</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-na">N/A</span></td></tr>
+          <tr><td>企业合规（SOC2/HIPAA/VPC）</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td></tr>
+          <tr><td>边缘 / 低延迟部署</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-yes">✓</span></td></tr>
+          <tr><td>免费额度</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-no">✗</span></td><td><span class="cap-dot cap-yes">✓</span></td></tr>
+          <tr><td>观测 / 日志 / 用量分析</td><td class="cf-col"><span class="cap-dot cap-yes">✓</span></td><td class="or-col"><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-mid">◐</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-yes">✓</span></td><td><span class="cap-dot cap-no">✗</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="matrix-tips">
+      <strong>Tips：</strong>
+      ① <strong>CF 列</strong>是 Workers AI + AI Gateway 整体评估：闭源走 AIG、开源走 WAI，所以呈现"全支持"。
+      ② <strong>透传定价</strong>：OR PAYG 充值有 5.5% 平台费；CF AIG BYOK 0；CF UB 充值 5%；AWS/Azure 在 vendor 价上抽成。
+      ③ <strong>BYOK</strong>：OR 前 1M req/月免费、超出 5%；CF AIG BYOK 0 手续费。
+      ④ <strong>免费额度</strong>：OR 25+ free models / 50 RPD；WAI 10k neurons/天；Ollama 软件免费。
+      ⑤ <strong>延迟</strong>：官方文档未公开 P95，本表不写。
+    </div>
+
+    <h3>市场定位 · 一眼看清</h3>
+    <div class="chart-box">
+      <canvas id="chart-business-model" height="160"></canvas>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:10px;">
+        <strong>方法论说明：</strong>这是<strong style="color:var(--orange);">定性主观估值</strong>，<strong>非官方数据</strong>。
+        坐标含义：<strong>X 轴 = 厂商深度（1 仅本家 → 10 聚合多家）</strong>；<strong>Y 轴 = 模型覆盖（1 仅开源 → 10 闭源全有）</strong>。
+        气泡大小表示市场可见度（主观判断）。OpenRouter 与 Cloudflare 用加粗描边突出。
+      </p>
+    </div>
+  </section>
+
+  <!-- 8. OPENROUTER vs CLOUDFLARE DEEP DIVE -->
+  <section id="cf-deep">
+    <h2>8. OpenRouter vs Cloudflare · 全维度深度对比</h2>
+    <p>Cloudflare 实际上有 <strong>两个产品</strong>都被拿来和 OpenRouter 比较：<strong>Workers AI</strong>（自家 GPU 推理服务）和 <strong>AI Gateway</strong>（代理/缓存/观测层，类似 LiteLLM）。本节把两者都纳入比较，避免概念混淆。</p>
+
+    <div class="vs-block">
+      <div class="vs-col or">
+        <div class="logo-box">🔀 聚合 + 路由网关</div>
+        <h4>OpenRouter</h4>
+        <p style="margin:8px 0 0; font-size:13px; color:var(--muted);">不托管模型，转发请求给上游 60+ provider，统一计费与日志。卖点：模型最全、闭源全有。</p>
+        <ul>
+          <li>400+ 模型，含 GPT-5 / Claude / Gemini / Grok</li>
+          <li>OpenAI Chat Completions 兼容</li>
+          <li>跨 provider 自动 fallback</li>
+          <li>5.5% PAYG 平台费（充值时一次性扣）</li>
+        </ul>
+      </div>
+      <div class="vs-divider">VS</div>
+      <div class="vs-col cf">
+        <div class="logo-box">☁️ 边缘 GPU 推理 + 网关</div>
+        <h4>Cloudflare Workers AI &nbsp;<span style="font-size:12px;color:var(--muted);">(+ AI Gateway)</span></h4>
+        <p style="margin:8px 0 0; font-size:13px; color:var(--muted);">自有 GPU、全球边缘节点跑模型目录；AI Gateway 是独立产品，作代理/缓存/Dynamic Routing 治理层。</p>
+        <ul>
+          <li><strong>Workers AI Models 页</strong>展示精选目录，<strong>含 open-weight 与 partner/hosted 模型</strong>；数量随 Cloudflare 更新而变化（<a href="https://developers.cloudflare.com/changelog/post/2026-05-08-planned-model-deprecations/" target="_blank">2026-05-30 起一批模型 alias</a>）。具体以 <a href="https://developers.cloudflare.com/workers-ai/models/" target="_blank">Models 页</a>当日为准。</li>
+          <li>Workers AI 同时支持 <strong>OpenAI 兼容端点</strong>（<code>/v1/chat/completions</code>、<code>/v1/embeddings</code>）+ REST <code>/ai/run</code> + Worker binding 三种调用方式</li>
+          <li>AI Gateway 提供 Dynamic Routing（可视化 / JSON route flow：条件、quota、model fallback、A/B / gradual rollout、Budget Limit）+ identical-request response cache + 细粒度 rate limit</li>
+          <li>Workers AI 计费 <strong>$0.011 / 1,000 neurons</strong>（CF 跨 LLM / 图像 / 语音 / 嵌入的统一计算单位，<a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">官方同时给出等价 $/M tokens ↗</a>），10,000 neurons / 天免费</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>CF AI Gateway 三大杀器（基于官方文档的中文详写）</h3>
+    <p style="font-size:13.5px;color:var(--muted);">这三个能力是 AI Gateway 相对 OpenRouter 的核心差异化。下面按官方文档逐项解释，含具体参数 / 用法 / 注意点。</p>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin: 16px 0 24px;">
+      <!-- Dynamic Routing -->
+      <div style="background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--accent-2); border-radius: 10px; padding: 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 13px; font-weight: 700; color: var(--accent-2); letter-spacing: 0.5px; margin-bottom: 8px;">① DYNAMIC ROUTING</div>
+        <p style="font-size: 13px; color: var(--text-2); margin-bottom: 10px;">可视化 / JSON 配置的"路由流"，让你不用硬编码单一模型，而是按条件、配额、回退选模型。</p>
+        <ul style="margin: 0 0 12px 18px; font-size: 12.5px; color: var(--text-2); line-height: 1.7;">
+          <li><strong>条件路由</strong>：按 header / metadata / 模型 / region 等分流</li>
+          <li><strong>Model fallback</strong>：主模型出错 / 超时 / 限流时自动切到 fallback</li>
+          <li><strong>Quota（按 key / 按周期）</strong>：超额自动切到 fallback 模型</li>
+          <li><strong>Budget Limit</strong>：按 $/月 设上限，超出降级到便宜模型</li>
+          <li><strong>A/B & gradual rollout</strong>：百分比分流新模型</li>
+          <li><strong>Drafts + 一键回滚</strong>：每次改动产生 draft，deploy 即生效</li>
+        </ul>
+        <a href="https://developers.cloudflare.com/ai-gateway/features/dynamic-routing/" target="_blank" style="font-size: 12px;">查看官方文档 ↗</a>
+      </div>
+
+      <!-- Caching -->
+      <div style="background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 10px; padding: 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: 0.5px; margin-bottom: 8px;">② RESPONSE CACHING</div>
+        <p style="font-size: 13px; color: var(--text-2); margin-bottom: 10px;">把"完全相同的 request → response"整对象缓存，命中后<strong>直接返回缓存响应，不调用上游</strong>。官方称可降低延迟至多 90%、显著省 vendor 调用。</p>
+        <ul style="margin: 0 0 12px 18px; font-size: 12.5px; color: var(--text-2); line-height: 1.7;">
+          <li><strong>Cache key</strong>：默认包含 provider + endpoint + model + auth header + <strong>完整 request body</strong>。任何字段变化都是新 key</li>
+          <li><strong>TTL 范围</strong>：60 秒 至 1 个月</li>
+          <li><strong>per-request 自定义</strong>：<code>cf-aig-cache-ttl</code> header 单次设 TTL；<code>cf-aig-skip-cache</code> 跳过；<code>cf-aig-cache-key</code> 自定义 key</li>
+          <li><strong>响应头</strong>：<code>cf-aig-cache-status: HIT / MISS</code> 可观测命中</li>
+          <li><strong>⚠️ 注意</strong>：这不是 token-level prompt caching（OR / Anthropic 的折扣），是整请求-响应缓存，两者使用场景不同</li>
+        </ul>
+        <a href="https://developers.cloudflare.com/ai-gateway/features/caching/" target="_blank" style="font-size: 12px;">查看官方文档 ↗</a>
+      </div>
+
+      <!-- Rate Limiting -->
+      <div style="background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--orange); border-radius: 10px; padding: 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 13px; font-weight: 700; color: var(--orange); letter-spacing: 0.5px; margin-bottom: 8px;">③ RATE LIMITING</div>
+        <p style="font-size: 13px; color: var(--text-2); margin-bottom: 10px;">Gateway 级细粒度限流，防止开发实习生 / 失控 agent 烧光 vendor 配额；配合 Dynamic Routing 还能自动降级。</p>
+        <ul style="margin: 0 0 12px 18px; font-size: 12.5px; color: var(--text-2); line-height: 1.7;">
+          <li><strong>窗口</strong>：滑动窗口 / 固定窗口可选</li>
+          <li><strong>粒度</strong>：Gateway 级（影响整个 AIG）、按 metadata 分组（如按 API key、用户 ID）</li>
+          <li><strong>触发后行为</strong>：返回 429；或配合 Dynamic Routing 自动降级到 fallback 模型 / 更便宜模型</li>
+          <li><strong>per-request 覆盖</strong>：可在单次请求 header 里覆盖默认限流</li>
+          <li><strong>Budget Limit</strong>：与 Dynamic Routing 联动，按 $/周期触发降级而不是 429</li>
+        </ul>
+        <a href="https://developers.cloudflare.com/ai-gateway/features/" target="_blank" style="font-size: 12px;">查看 Features 总览 ↗</a>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-bottom: 20px;"><strong>同时提醒（与 §6 呼应）：</strong>AI Gateway 核心能力（上述三件 + 日志 / 观测 / 重试）<strong>在所有 Cloudflare 计划上免费</strong>，没有按请求次数收费。但 Unified Billing 充值环节有<strong style="color:var(--red);">5% 手续费</strong>（用户充值页实测，2026-05-18；官方文档原文写"transaction convenience fee"未列具体 %）。BYOK 路径下 CF 不收费。Logpush 在 Workers Paid plan；Guardrails 按 Workers AI token inference 计费。</div>
+
+    <h3>分类对比表（按 6 类组织，22 维度）</h3>
+    <p style="font-size:12.5px;color:var(--muted);">下表前两列是 OpenRouter 与 CF 的两个独立产品（Workers AI = 推理服务，AI Gateway = 反向代理）。CF 的闭源模型能力<strong>全部在 AI Gateway 那列</strong>，Workers AI 列里的 "✗" 不代表 CF 整体不行。<strong>每张子表 cell 保持简短，长解释在表下方 tips。</strong></p>
+
+    <!-- ============ A. 产品定位与覆盖 ============ -->
+    <div class="cat-section">
+      <div class="cat-header"><span class="cat-icon">📦</span><h4>A. 产品定位与覆盖</h4><span class="cat-desc">「产品边界 + 模型覆盖」</span></div>
+      <div class="table-wrap matrix">
+        <table>
+          <thead><tr><th>维度</th><th>OpenRouter</th><th>Cloudflare Workers AI</th><th>Cloudflare AI Gateway</th></tr></thead>
+          <tbody>
+            <tr><td>产品类型</td><td>聚合 / 路由 / API 层</td><td>模型推理服务</td><td>代理 / 治理网关</td></tr>
+            <tr><td>是否托管模型</td><td>不托管</td><td class="win-cell">是（<code>@cf/</code> 目录）</td><td>不托管</td></tr>
+            <tr><td>模型来源</td><td class="win-cell">60+ 第三方 + vendor</td><td>CF 自营</td><td>任意 OpenAI-compatible 上游</td></tr>
+            <tr><td>模型数量</td><td class="win-cell">OR Pricing 写 300+</td><td>WAI 当日页</td><td>取决于配置</td></tr>
+            <tr><td>闭源模型 (GPT/Claude/Gemini)</td><td class="win-cell">✓ 直接</td><td>✗ 不托管</td><td class="win-cell">✓ 4 种路径</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="matrix-tips" style="margin-top:8px;">
+        <strong>Tips：</strong>OR 是聚合层（不跑卡）、WAI 是 CF 自营推理（跑卡）、AIG 是代理网关（透传）— 三者本质不同。WAI 5-30 起一批模型 alias，参见 <a href="https://developers.cloudflare.com/changelog/post/2026-05-08-planned-model-deprecations/" target="_blank">CF 公告</a>。模型数量以 <a href="https://openrouter.ai/pricing" target="_blank">OR Pricing</a> / <a href="https://developers.cloudflare.com/workers-ai/models/" target="_blank">WAI Models</a> 当日为准。
+      </div>
+    </div>
+
+    <!-- ============ B. 计费与付费方式（含子块）============ -->
+    <div class="cat-section cost">
+      <div class="cat-header"><span class="cat-icon">💰</span><h4>B. 计费与付费方式</h4><span class="cat-desc">「钱怎么算？有几种付法？典型模型多便宜？」</span></div>
+
+      <!-- B.1 基础费率 -->
+      <div class="sub-block">
+        <div class="sub-title">B.1 基础计费 & 免费额度 <span class="sub-tag">抓取日 2026-05-18</span></div>
+        <div class="table-wrap matrix" style="margin-top:8px;">
+          <table>
+            <thead><tr><th>维度</th><th>OpenRouter</th><th>Workers AI</th><th>AI Gateway</th></tr></thead>
+            <tbody>
+              <tr><td>基础计费</td><td>Token 价 + PAYG 5.5%</td><td>$0.011 / 1K neurons</td><td class="win-cell">核心 features 免费</td></tr>
+              <tr><td>免费额度</td><td>25+ free / 50 RPD</td><td class="win-cell">10K neurons/天</td><td>无请求数限制</td></tr>
+              <tr><td>价格透明度</td><td>标 $/M tokens</td><td class="win-cell">$/M + neurons 双显</td><td>透传 vendor list</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="matrix-tips" style="margin-top:8px;">
+          <strong>Tips：</strong>
+          ① OR Free Plan 25+ models / 50 RPD；<code>:free</code> 上限 20 req/min；≥10 credits 后提升到 1,000 RPD。
+          ② AIG 核心免费 = analytics + cache + rate limit + retry；Logpush 仅 Workers Paid plan、超 10M 条/月按 $0.05/M；日志存储 Free 10 万条、Paid 1M 条/Gateway；Guardrails 按 Workers AI token inference 计费。
+          来源：<a href="https://openrouter.ai/pricing" target="_blank">OR Pricing</a> · <a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">WAI Pricing</a> · <a href="https://developers.cloudflare.com/ai-gateway/reference/pricing/" target="_blank">AIG Pricing</a>。
+        </div>
+
+        <!-- Neuron 是什么 -->
+        <div style="margin-top:12px; padding:14px 16px; background:#fff7ed; border-left:3px solid var(--orange); border-radius:0 8px 8px 0; font-size:13px; line-height:1.7; color:var(--text-2);">
+          <strong style="color:var(--orange);">📐 关于 "Neuron" — Workers AI 自定的计算单位</strong><br>
+          <strong>Neuron 是 CF 自定的抽象计费单位</strong>，不是字面意义的"神经元"。
+          为什么不用 token？因为 Workers AI 上不止 LLM — 还有<strong>图像生成（FLUX）、语音识别（Whisper）、嵌入（EmbeddingGemma）、内容审核（Llama Guard）、翻译（m2m100）</strong>等。
+          Token 这个单位对 LLM 适用，但对图像 / 语音 / 视觉模型没意义。CF 用 neuron 作为<strong>跨所有模型类型的统一计算量单位</strong>（类似 AWS 用 vCPU-second 作为统一计算单位）。<br>
+          <strong>不用自己换算</strong>：CF 在 Workers AI Pricing 页对每个 LLM 模型<strong>同时直显 $/M tokens 与 neurons</strong>。
+          neurons ↔ tokens 的换算系数随模型不同（小模型耗 neuron 少、大模型多 5–10 倍）— 详见
+          <a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank" style="font-weight:600;">官方 Pricing 页（含每模型 neurons / token 换算表）↗</a>。
+        </div>
+      </div>
+
+      <!-- B.2 付费方式（卡片嵌套）-->
+      <div class="sub-block">
+        <div class="sub-title">B.2 付费方式细分 <span class="sub-tag">谁来收钱？谁来管 Key？</span></div>
+        <div class="cards" style="margin-top:10px;">
+          <div class="card" style="border-top:3px solid var(--accent);">
+            <div class="icon">🛒</div>
+            <h4>OpenRouter PAYG</h4>
+            <ul style="margin:6px 0 0 18px; font-size:12.5px;">
+              <li>充值给 OpenRouter（信用卡 <strong>5.5% 平台费</strong> / 加密币 5%）</li>
+              <li>Token 单价 = OR catalog price（OR 官方：不对 provider pricing 加价）</li>
+              <li>OpenRouter 统一对账上游 provider</li>
+            </ul>
+            <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0;">来源：<a href="https://openrouter.ai/pricing" target="_blank">OR Pricing</a></p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--accent);">
+            <div class="icon">🔑</div>
+            <h4>OpenRouter BYOK</h4>
+            <ul style="margin:6px 0 0 18px; font-size:12.5px;">
+              <li>自带 vendor key，托管在 OR</li>
+              <li>前 <strong>1,000,000 BYOK requests / 月免费</strong></li>
+              <li>超出按"该模型 / provider 在 OR 上等价成本的 <strong>5%</strong>"收费</li>
+            </ul>
+            <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0;">来源：<a href="https://openrouter.ai/docs/guides/overview/auth/byok" target="_blank">OR BYOK</a></p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--orange);">
+            <div class="icon">🔑</div>
+            <h4>CF AI Gateway · BYOK</h4>
+            <ul style="margin:6px 0 0 18px; font-size:12.5px;">
+              <li>自带 vendor key（Anthropic / OpenAI / Google 等）</li>
+              <li>Vendor 直接向你出账</li>
+              <li>Cloudflare 仅代理 + 缓存 + 日志 + Dynamic Routing，<strong>对 BYOK 流量不收手续费</strong></li>
+            </ul>
+            <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0;">来源：<a href="https://developers.cloudflare.com/ai-gateway/reference/pricing/" target="_blank">AIG Pricing</a></p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--accent-2);">
+            <div class="icon">💳</div>
+            <h4>CF AI Gateway · Unified Billing</h4>
+            <ul style="margin:6px 0 0 18px; font-size:12.5px;">
+              <li>在 CF 账户购买并加载 Credits；CF 代管 vendor 凭证</li>
+              <li>Token 计费按 vendor 的 then-current list price</li>
+              <li>充值环节有"<strong>transaction convenience fee</strong>"（官方原文，未列具体 %；以 CF billing 实际显示为准）</li>
+              <li>当前支持 OpenAI、Anthropic、Google AI Studio、Google Vertex AI、xAI、Groq 等</li>
+              <li><code>@cf/</code> Workers AI 模型 <strong>不</strong>走 Unified Billing</li>
+            </ul>
+            <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0;">来源：<a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank">Unified Billing</a></p>
+          </div>
+        </div>
+        <div class="callout good" style="margin-top:12px;"><strong>四种方式对比：</strong>BYOK 路径（OR 或 CF）都把 vendor 账单留在 vendor 侧、平台只收能力费或 0 费；PAYG / Unified Billing 路径都涉及"在网关侧充值"，对应收充值环节的手续费（OR 5.5% / CF 未列具体 %）。两边的商业模式都属于"网关 + 上游 token 透传"，不是简单的"加价 vs 不加价"。</div>
+      </div>
+
+      <!-- B.3 典型单价 -->
+      <div class="sub-block">
+        <div class="sub-title">B.3 典型开源 / 多平台模型 $/M tokens <span class="sub-tag">2026-05-18</span></div>
+        <div class="table-wrap matrix" style="margin-top:8px;">
+          <table>
+            <thead><tr><th>模型</th><th>OpenRouter</th><th>Workers AI 官方</th></tr></thead>
+            <tbody>
+              <tr><td>Llama 3.1 8B Instruct (fp8-fast)</td><td>见 OR <code>/v1/models</code></td><td class="win-cell">$0.045 / $0.384 <a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">↗</a></td></tr>
+              <tr><td>Llama 3.1 70B Instruct (fp8-fast)</td><td>见 OR <code>/v1/models</code></td><td class="win-cell">$0.293 / $2.253 <a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">↗</a></td></tr>
+              <tr><td><code>z-ai/glm-4.7</code></td><td>见 OR <code>/v1/models</code></td><td class="win-cell">@cf/z-ai/glm-4.7（见 WAI 页）</td></tr>
+              <tr><td><code>moonshotai/kimi-k2.6</code></td><td>$0.73 / $3.49</td><td class="win-cell">@cf/moonshotai/kimi-k2.6（见 WAI 页）</td></tr>
+              <tr><td>闭源 (Claude / GPT / Gemini)</td><td class="win-cell">见 OR catalog（不加价）</td><td><span class="na">✗ 不在 WAI；走 AIG</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="matrix-tips" style="margin-top:8px;">
+          <strong>Tips：</strong>OR 同模型不同 provider 价格不同，以 <code>/v1/models</code> 和响应 <code>usage</code> 为准。GLM-4.7 / Kimi-K2.6 在 WAI 也托管（具体 $/M 见 <a href="https://developers.cloudflare.com/workers-ai/models/" target="_blank">WAI Models 页</a>）。
+        </div>
+      </div>
+    </div>
+
+    <!-- G. 数据训练 & 隐私 -->
+    <div class="cat-section comply">
+      <div class="cat-header"><span class="cat-icon">🛡️</span><h4>G. 你的数据是否会被用于训练？（按官方文档原文）</h4><span class="cat-desc">「与 F 同源 · 合规与数据安全合并看」</span></div>
+      <div class="cards" style="margin: 14px 14px 6px;">
+        <div class="card" style="border-top:3px solid var(--green);">
+          <div class="icon">🛡️</div>
+          <h4>Cloudflare Workers AI · 官方原文</h4>
+          <p style="font-size:13px;">"<em>Cloudflare <span class="cf-win">does not use your Customer Content to train any AI models</span> made available on Workers AI or improve any Cloudflare or third-party services, and would not do so unless we received your explicit consent.</em>"</p>
+          <ul style="margin:6px 0 0 18px; font-size:12.5px;">
+            <li><span class="cf-win">你拥有所有 Customer Content</span>（prompts / outputs / embeddings）</li>
+            <li><span class="cf-win">CF 不会把数据共享给其他客户</span></li>
+            <li>CF 不是模型开发商 — Workers AI 上的模型来自第三方，CF 只做推理</li>
+          </ul>
+          <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0;">来源：<a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank">Your Data and Workers AI</a></p>
+        </div>
+        <div class="card" style="border-top:3px solid var(--orange);">
+          <div class="icon">🔀</div>
+          <h4>OpenRouter · 按 endpoint / provider 区分</h4>
+          <p style="font-size:13px;">OR 是聚合层，<strong>训练 / 留存政策由上游 provider 决定</strong>。OR 自身默认不保留 prompts / completions（除非 opt-in prompt logging）。</p>
+          <ul style="margin:6px 0 0 18px; font-size:12.5px;">
+            <li>调用配 <code>provider.data_collection: "deny"</code> 排除可能 train 的 provider</li>
+            <li>需强 ZDR 再加 <code>provider.zdr: true</code></li>
+            <li>政策以 OR 模型详情页和 vendor 条款为准</li>
+          </ul>
+          <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0;">来源：<a href="https://openrouter.ai/docs/guides/privacy/provider-logging" target="_blank">OR Provider Logging</a> · <a href="https://openrouter.ai/docs/features/zdr/" target="_blank">OR ZDR</a></p>
+        </div>
+        <div class="card" style="border-top:3px solid var(--accent-2);">
+          <div class="icon">🔒</div>
+          <h4>Cloudflare AI Gateway · ZDR 范围</h4>
+          <p style="font-size:13px;">AIG 自己默认不留存请求 / 响应（可改 logging）。<span class="cf-win">ZDR 仅适用于 Unified Billing + CF-managed credentials</span> 的请求（当前覆盖 OpenAI、Anthropic）。</p>
+          <ul style="margin:6px 0 0 18px; font-size:12.5px;">
+            <li>BYOK 流量 <strong>不在</strong> AIG ZDR 范围</li>
+            <li>ZDR 不控制 AIG logging — 关日志要单独改</li>
+            <li>合规凭据以 CF Trust Center / 合同 / BAA / DPA 为准</li>
+          </ul>
+          <p style="font-size:11.5px;color:var(--muted);margin:8px 0 0;">来源：<a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank">AIG Unified Billing</a></p>
+        </div>
+      </div>
+      <!-- 紧凑对照矩阵 (使用全局 matrix 样式以保持对齐一致) -->
+      <div class="table-wrap matrix" style="margin: 14px 14px 8px;">
+        <table>
+          <thead><tr>
+            <th>维度</th>
+            <th style="background:#ecfdf5;color:#173404;">⭐ Cloudflare Workers AI</th>
+            <th>OpenRouter</th>
+            <th>CF AIG（ZDR 路径）</th>
+          </tr></thead>
+          <tbody>
+            <tr><td>用你的数据训练</td><td class="win-cell">官方否认</td><td>按 endpoint 判断</td><td>vendor 政策</td></tr>
+            <tr><td>默认日志</td><td>N/A</td><td class="win-cell">不留 prompts</td><td>默认开（可关）</td></tr>
+            <tr><td>ZDR 覆盖范围</td><td class="win-cell">默认</td><td><code>zdr: true</code> 控制</td><td>仅 UB 路径</td></tr>
+            <tr><td>数据隔离</td><td class="win-cell">不共享其他客户</td><td>按 provider</td><td>按 vendor</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout good" style="margin: 6px 14px 6px;"><strong>一句话总结：</strong><span class="cf-win">WAI 对"不训练"有清晰官方书面承诺</span>（因为 CF 不是模型开发商）；OR 把这件事下放给每个上游 provider，靠路由参数控制 — 商业模式差异，非"安全度"差异。AIG ZDR 只在 Unified Billing 路径生效，BYOK 不享。</div>
+    </div>
+
+    <!-- ============ C. 接入体验与 SDK ============ -->
+    <div class="cat-section dev">
+      <div class="cat-header"><span class="cat-icon">🔌</span><h4>C. 接入体验与 SDK</h4><span class="cat-desc">「写代码改多少？跟现有栈集成顺不顺？」</span></div>
+      <div class="table-wrap matrix">
+        <table>
+          <thead><tr><th>维度</th><th>OpenRouter</th><th>Workers AI</th><th>AI Gateway</th></tr></thead>
+          <tbody>
+            <tr><td>API 风格</td><td>OpenAI 兼容</td><td class="win-cell">OpenAI + REST + binding</td><td>OpenAI + 透传原版</td></tr>
+            <tr><td>OpenAI SDK 直接可用</td><td>✓ 改 baseURL</td><td>✓ <code>…/ai/v1</code></td><td>✓ <code>…/compat</code></td></tr>
+            <tr><td>与 CF 栈集成</td><td>✗ 需 HTTP fetch</td><td class="win-cell">✓ <code>env.AI.run()</code></td><td class="win-cell">✓ 同栈</td></tr>
+            <tr><td>新模型上线速度</td><td class="win-cell">✓ 通常同步</td><td>◐ 需 CF 部署</td><td class="win-cell">✓ 代理透传同步</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="matrix-tips" style="margin-top:8px;">
+        <strong>Tips：</strong>OR 一行改 baseURL 是最简接入；WAI 在 CF Worker 内调用是零网络往返；AIG 适合"已用某 vendor、想加治理层"。
+      </div>
+    </div>
+
+    <!-- ============ D. 路由与治理 ============ -->
+    <div class="cat-section gov">
+      <div class="cat-header"><span class="cat-icon">🛡️</span><h4>D. 路由与治理</h4><span class="cat-desc">「fallback、缓存、限流」</span></div>
+      <div class="table-wrap matrix">
+        <table>
+          <thead><tr><th>维度</th><th>OpenRouter</th><th>Workers AI</th><th>AI Gateway</th></tr></thead>
+          <tbody>
+            <tr><td>跨 provider fallback</td><td class="win-cell">✓ <code>provider.order</code></td><td>—</td><td class="win-cell">✓ Dynamic Routing</td></tr>
+            <tr><td>缓存语义</td><td>Token 级 prompt caching</td><td>—</td><td class="win-cell">Response cache（整请求）</td></tr>
+            <tr><td>限流 / 速率</td><td>账户级</td><td>Worker 级</td><td class="win-cell">Gateway 级细粒度</td></tr>
+            <tr><td>路由策略</td><td>price / latency / throughput</td><td>—</td><td class="win-cell">可视化条件 + 百分比分流</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="matrix-tips" style="margin-top:8px;">
+        <strong>Tips · 缓存语义不同：</strong>
+        ① <strong>OR / Anthropic prompt caching</strong> 是 token 计费层折扣（长 system prompt 复用前缀省钱）— 在 OR 上 Claude 顶层 <code>cache_control</code> 仅 Anthropic 直连支持，Bedrock/Vertex 不支持顶层，跨 provider 用 per-block <code>cache_control</code>。
+        ② <strong>AIG response caching</strong> 是整请求-响应缓存（完全相同 request 直接回放）— cache key 含 provider + endpoint + model + auth + 完整 body，<code>cf-aig-cache-ttl</code> 自定义 TTL 60s–1 月。
+        两者使用场景不同，<strong>不能互相替代</strong>。来源：<a href="https://openrouter.ai/docs/guides/best-practices/prompt-caching" target="_blank">OR Prompt Caching</a> · <a href="https://developers.cloudflare.com/ai-gateway/features/caching/" target="_blank">AIG Caching</a> · <a href="https://developers.cloudflare.com/ai-gateway/features/dynamic-routing/" target="_blank">Dynamic Routing</a>。
+      </div>
+    </div>
+
+    <!-- ============ E. 性能 ============ -->
+    <div class="cat-section perf">
+      <div class="cat-header"><span class="cat-icon">⚡</span><h4>E. 性能 / 延迟</h4><span class="cat-desc">「定性描述 — 具体 ms 需自测」</span></div>
+      <div class="table-wrap matrix">
+        <table>
+          <thead><tr><th>维度</th><th>OpenRouter</th><th>Workers AI</th><th>AI Gateway</th></tr></thead>
+          <tbody>
+            <tr><td>架构定位</td><td>HTTP 网关层</td><td class="win-cell">CF 自有 GPU 推理</td><td>反向代理网关</td></tr>
+            <tr><td>部署位置</td><td>OR 自有 DC</td><td class="win-cell">CF 全球边缘</td><td class="win-cell">CF 边缘</td></tr>
+            <tr><td>延迟构成</td><td>路由 + 计费 + 日志</td><td class="win-cell">边缘推理，无外跳</td><td>网关 hop + 上游响应</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="matrix-tips" style="margin-top:8px;">
+        <strong>Tips：</strong>本节<strong>不写具体 P95 ms 数字</strong>，OR / CF 官方文档均未公布。如需基准，请在生产 region 自测并附方法论（sample size / prompt 大小 / 模型 / 时段）。
+      </div>
+    </div>
+
+    <!-- ============ F. 隐私 & 合规 ============ -->
+    <div class="cat-section comply">
+      <div class="cat-header"><span class="cat-icon">🔒</span><h4>F. 观测、隐私与合规</h4><span class="cat-desc">「日志 / 数据留存 / 合规」</span></div>
+      <div class="table-wrap matrix">
+        <table>
+          <thead><tr><th>维度</th><th>OpenRouter</th><th>Workers AI</th><th>AI Gateway</th></tr></thead>
+          <tbody>
+            <tr><td>日志 / 观测</td><td>内置仪表盘</td><td>Workers Analytics</td><td class="win-cell">内置 + Logpush</td></tr>
+            <tr><td>数据隐私 / ZDR</td><td>默认不留 prompts</td><td class="win-cell">官方不训练（见 tips）</td><td>仅 UB 路径走 vendor ZDR</td></tr>
+            <tr><td>合规凭据</td><td>Enterprise 计划</td><td class="win-cell">CF Trust Center</td><td class="win-cell">CF Trust Center</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="matrix-tips" style="margin-top:8px;">
+        <strong>Tips：</strong>
+        ① <strong>OR</strong> 默认不留 prompts（除非 opt-in）；provider 侧按 endpoint 判断，调用时配 <code>provider.data_collection: "deny"</code> + <code>provider.zdr: true</code>。
+        ② <strong>WAI 官方原文</strong>："Cloudflare does not use Customer Content to train Workers AI models or improve any Cloudflare or third-party services unless we received your explicit consent."
+        ③ <strong>AIG ZDR</strong> 仅适用于 Unified Billing + CF-managed credentials 请求（当前 OpenAI、Anthropic）；BYOK 不享；ZDR 不控制 AIG logging（需单独改）。
+        ④ <strong>合规凭据</strong>（SOC 2 / ISO 27001 / GDPR / HIPAA / PCI DSS）以 CF Trust Center + 合同 / BAA / DPA 与具体产品范围为准。
+        来源：<a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank">WAI Data Usage</a> · <a href="https://openrouter.ai/docs/features/zdr/" target="_blank">OR ZDR</a> · <a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank">AIG UB</a>。
+      </div>
+    </div>
+
+    <h3>可视化：覆盖与开源模型 $/M tokens</h3>
+    <div class="chart-box">
+      <h3>📐 OR vs CF Workers AI 模型覆盖（仅示意分布）</h3>
+      <canvas id="chart-cf-coverage"></canvas>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:10px;">本图为示意：OR 模型分布按其 <code>/v1/models</code> 类别粗分；CF Workers AI 以 <a href="https://developers.cloudflare.com/workers-ai/models/" target="_blank">Models 页</a>当日清单为准。具体数字会变，请勿据此做精确决策。</p>
+    </div>
+
+    <div class="chart-box">
+      <h3>💰 OR vs CF Workers AI 开源模型 $/M tokens 对比（仅引用得到的两个 CF 官方价格）</h3>
+      <canvas id="chart-cf-cost"></canvas>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:10px;">CF 价格来自 <a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">Workers AI Pricing 官方页</a>；OR 价格以 <code>/v1/models</code> 当日返回为准（图中为抓取日 2026-05-18 的 OR Llama 3.1 series 典型值）。不写"Mistral Small 3.1 / Qwen 2.5 Coder 32B / DeepSeek R1 Distill"等仅依赖第三方价格站的数据。</p>
+    </div>
+
+    <h3>决策：什么时候用 OR / WAI / AIG / 叠用？</h3>
+    <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin: 14px 0; box-shadow: var(--shadow-lg);">
+      <!-- Q1 -->
+      <div style="text-align: center; margin-bottom: 14px;">
+        <div style="display: inline-block; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 22px; font-size: 14px; font-weight: 600;">需要调闭源模型（Claude / GPT / Gemini / Grok）？</div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 14px;">
+        <!-- Left branch: yes -->
+        <div>
+          <div style="text-align: center; color: var(--accent); font-size: 12px; margin-bottom: 6px; font-weight: 600;">✅ 是 ↓</div>
+          <div style="text-align: center;">
+            <div style="display: inline-block; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 500;">已经有 vendor key？</div>
+          </div>
+        </div>
+        <!-- Right branch: no -->
+        <div>
+          <div style="text-align: center; color: var(--accent); font-size: 12px; margin-bottom: 6px; font-weight: 600;">❌ 否 ↓</div>
+          <div style="text-align: center;">
+            <div style="display: inline-block; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 500;">需要边缘低延迟 / 在 CF 栈内？</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px;">
+        <div style="background: #ecfdf5; border-top: 3px solid var(--green); border-radius: 0 0 8px 8px; padding: 14px; text-align: center;">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 4px;">有 vendor key</div>
+          <div style="font-size: 14px; font-weight: 700; color: var(--green);">CF AIG BYOK</div>
+          <div style="font-size: 11px; color: var(--muted); margin-top: 6px;">0 手续费 + 缓存 + Dynamic Routing</div>
+        </div>
+        <div style="background: #ecfeff; border-top: 3px solid var(--accent); border-radius: 0 0 8px 8px; padding: 14px; text-align: center;">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 4px;">想"一个 key 通全市场"</div>
+          <div style="font-size: 14px; font-weight: 700; color: var(--accent);">OR PAYG</div>
+          <div style="font-size: 11px; color: var(--muted); margin-top: 6px;">最快接入，5.5% 平台费</div>
+        </div>
+        <div style="background: #fff7ed; border-top: 3px solid var(--orange); border-radius: 0 0 8px 8px; padding: 14px; text-align: center;">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 4px;">需要边缘 / CF 栈</div>
+          <div style="font-size: 14px; font-weight: 700; color: var(--orange);">CF Workers AI</div>
+          <div style="font-size: 11px; color: var(--muted); margin-top: 6px;">自有 GPU，开源模型，边缘部署</div>
+        </div>
+        <div style="background: #f5f3ff; border-top: 3px solid var(--accent-2); border-radius: 0 0 8px 8px; padding: 14px; text-align: center;">
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 4px;">既要模型多 + 又要省钱</div>
+          <div style="font-size: 14px; font-weight: 700; color: var(--accent-2);">OR + WAI 叠用</div>
+          <div style="font-size: 11px; color: var(--muted); margin-top: 6px;">长尾用 OR，主力用 WAI</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout good"><strong>一句话总结：</strong>OpenRouter 卖<em>模型广度</em>，Cloudflare Workers AI 卖<em>边缘开源推理</em>，Cloudflare AI Gateway 卖<em>代理治理 + 闭源代付</em>。三者<strong>不互斥</strong> — 真正成熟的生产架构往往同时用：OR 跑长尾 / 国产模型，CF AI Gateway 做缓存治理 + Unified Billing 付主流闭源账单，Workers AI 跑边缘开源小模型。</div>
+
+    <div class="callout warn"><strong>本节数据来源</strong>：Cloudflare Workers AI Models 列表与官方定价（developers.cloudflare.com/workers-ai/）、AI Gateway 文档（Dynamic Routing / Caching / Unified Billing / Pricing 各子页）、OpenRouter 官方文档与 Free Models 集合。<strong>OpenRouter 上开源模型的单价不是官方一口价</strong>，由具体 provider（DeepInfra / Together / Fireworks…）决定且常变，本文给出的是 5 月观测到的"典型值"，正式用前请以 OpenRouter <code>/models</code> 接口返回为准。</div>
+  </section>
+
+  <!-- 9. DECISION -->
+  <section id="decision">
+    <h2>9. 决策指南：什么时候用 OpenRouter？</h2>
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin: 18px 0;">
+      <!-- ✅ Use OR -->
+      <div style="background: #ecfdf5; border: 1px solid #bbf7d0; border-top: 4px solid var(--green); border-radius: 10px; padding: 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 14px; font-weight: 700; color: var(--green); margin-bottom: 12px;">✅ 该用 OpenRouter</div>
+        <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--text-2); line-height: 1.8;">
+          <li>多家闭源混用（Claude + GPT + Gemini）</li>
+          <li>团队规模 &lt; 50，希望集成最快</li>
+          <li>负载小到中等（&lt; $5k/月）</li>
+          <li>做 AI 工具 / Coding agent / Chat 客户端，要让用户自选模型</li>
+        </ul>
+      </div>
+      <!-- ⚠️ Cautious -->
+      <div style="background: #fff7ed; border: 1px solid #fed7aa; border-top: 4px solid var(--orange); border-radius: 10px; padding: 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 14px; font-weight: 700; color: var(--orange); margin-bottom: 12px;">⚠️ 谨慎评估</div>
+        <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--text-2); line-height: 1.8;">
+          <li>Claude / GPT 占负载 &gt; 30% 且对单价敏感 — 直连或 BYOK 可省 5.5%</li>
+          <li>国内合规落地 — OR 自身在境外，国产模型反向出去也要评估时延 + 合规</li>
+        </ul>
+      </div>
+      <!-- ❌ Don't use -->
+      <div style="background: #fef2f2; border: 1px solid #fecaca; border-top: 4px solid var(--red); border-radius: 10px; padding: 18px; box-shadow: var(--shadow);">
+        <div style="font-size: 14px; font-weight: 700; color: var(--red); margin-bottom: 12px;">❌ 不要用 OpenRouter</div>
+        <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--text-2); line-height: 1.8;">
+          <li>已经全栈在 AWS / Azure / GCP — 用对应云的 Bedrock / Azure OpenAI / Vertex 拿企业折扣 + VPC</li>
+          <li>需要极低延迟实时对话 — Groq 或 Workers AI 更合适</li>
+          <li>金融 / 医疗 / 政府强合规 — 自托管 vLLM / Ollama 或走云厂商 ZDR 合约</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. PITFALLS -->
+  <section id="pitfalls">
+    <h2>10. 常见陷阱与最佳实践</h2>
+    <p style="font-size:13.5px;color:var(--muted);margin-bottom:14px;">下表用"症状 → 后果 → 解法"三栏对照，每个陷阱一行扫描即可，详细参数 / 文档链接见解法栏。</p>
+    <div class="table-wrap" style="margin-bottom:20px;">
+      <table style="font-size:13px;">
+        <thead>
+          <tr>
+            <th style="width:140px;">陷阱</th>
+            <th>症状</th>
+            <th>后果</th>
+            <th>解法</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--red);font-weight:600;">① 隐式 provider 切换</td>
+            <td>同 model id 由多 provider 提供</td>
+            <td>价格 / 上下文 / 吞吐 / 量化 / 参数支持都可能不一致</td>
+            <td>显式 <code>provider.order</code> + <code>allow_fallbacks: false</code> 或 <code>provider.only</code>；配合 <code>quantizations</code> / <code>require_parameters</code> / <code>max_price</code>。<a href="https://openrouter.ai/docs/guides/routing/provider-selection" target="_blank">↗</a></td>
+          </tr>
+          <tr>
+            <td style="color:var(--red);font-weight:600;">② Prompt caching 不通用</td>
+            <td>顶层 <code>cache_control</code> 在 Bedrock / Vertex 不支持</td>
+            <td>长 system prompt 多付几倍 token 费</td>
+            <td>跨 Anthropic-compatible 用 per-block <code>cache_control</code>；显式 <code>provider.order</code> 时 sticky routing 失效；用 <code>cached_tokens</code> / <code>cache_discount</code> 验证命中。<a href="https://openrouter.ai/docs/guides/best-practices/prompt-caching" target="_blank">↗</a></td>
+          </tr>
+          <tr>
+            <td style="color:var(--red);font-weight:600;">③ OR PAYG 5.5% 充值费</td>
+            <td>每次充值都扣 5.5%</td>
+            <td>$10k/月 ≈ $550/月、$6,600/年 净流失</td>
+            <td>对高流量模型评估 BYOK（前 1M req/月免费，超出按等价 5%）或直连。<a href="https://openrouter.ai/pricing" target="_blank">↗</a> <a href="https://openrouter.ai/docs/guides/overview/auth/byok" target="_blank">BYOK ↗</a></td>
+          </tr>
+          <tr>
+            <td style="color:var(--red);font-weight:600;">④ 数据政策按 free/paid 一刀切</td>
+            <td>误以为 free 一定训练、paid 一定不</td>
+            <td>真实政策按 endpoint / provider 区分，生产数据走错 endpoint</td>
+            <td>账号 Privacy 分别配 free/paid；调用配 <code>provider.data_collection: "deny"</code> + <code>provider.zdr: true</code>。<a href="https://openrouter.ai/docs/guides/privacy/provider-logging" target="_blank">↗</a> <a href="https://openrouter.ai/docs/features/zdr/" target="_blank">ZDR ↗</a></td>
+          </tr>
+          <tr>
+            <td style="color:var(--red);font-weight:600;">⑤ 混淆两种"缓存"</td>
+            <td>把 AIG response cache 当 prompt token 折扣用</td>
+            <td>长 system prompt 没省钱，反而以为生效了</td>
+            <td>AIG = 整请求-响应缓存（cache key 含完整 body）；OR / Anthropic = token 层折扣。两者互不替代。<a href="https://developers.cloudflare.com/ai-gateway/features/caching/" target="_blank">↗</a></td>
+          </tr>
+          <tr>
+            <td style="color:var(--red);font-weight:600;">⑥ Unified Billing 覆盖范围</td>
+            <td>以为 UB 能"代付一切"</td>
+            <td><code>@cf/</code> WAI 模型仍按 WAI pricing；代理 OR 时 OR 自己的 5.5% 仍存在</td>
+            <td>UB 当前覆盖：OpenAI、Anthropic、Google AI Studio、Google Vertex AI、xAI、Groq 等。其他 vendor 仍按原渠道出账。<a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank">↗</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout good"><strong>🌟 最佳实践</strong>：开发阶段用 OR 快速接入多模型；生产稳定后对高流量模型分别评估 ① OR PAYG（5.5%）② OR BYOK（前 1M 免费 / 超出 5%）③ 直连 vendor（0 平台费）④ CF AIG 前置（BYOK 或 UB，加缓存 / 限流 / Dynamic Routing）的组合。实际成本与体验差异需按模型单价、缓存命中率、BYOK 请求量、可用性、合规要求测算，不存在通用百分比。</div>
+  </section>
+
+  <!-- 11. REFS -->
+  <section id="refs">
+    <h2>11. 官方参考来源</h2>
+    <p style="font-size:13px;color:var(--muted);">本手册<strong>仅以下列官方文档与官方 API 作为事实依据</strong>。第三方价格站 / 评测文章只作背景，不进入事实层。</p>
+
+    <h3>OpenRouter（官方）</h3>
+    <ul>
+      <li><a href="https://openrouter.ai/pricing" target="_blank">Pricing</a></li>
+      <li><a href="https://openrouter.ai/docs/guides/overview/models" target="_blank">Models API（含 <code>/api/v1/models</code>、<code>/api/v1/models/count</code>）</a></li>
+      <li><a href="https://openrouter.ai/docs/guides/routing/provider-selection" target="_blank">Provider Routing</a></li>
+      <li><a href="https://openrouter.ai/docs/guides/best-practices/prompt-caching" target="_blank">Prompt Caching</a></li>
+      <li><a href="https://openrouter.ai/docs/guides/overview/auth/byok" target="_blank">BYOK</a></li>
+      <li><a href="https://openrouter.ai/docs/guides/privacy/provider-logging" target="_blank">Provider Logging / Privacy</a></li>
+      <li><a href="https://openrouter.ai/docs/features/zdr/" target="_blank">Zero Data Retention</a></li>
+      <li><a href="https://openrouter.ai/docs/api/reference/limits" target="_blank">API Rate Limits</a></li>
+      <li><a href="https://openrouter.ai/rankings" target="_blank">Rankings（引用时须附抓取日 + URL + metric）</a></li>
+    </ul>
+
+    <h3>Cloudflare Workers AI（官方）</h3>
+    <ul>
+      <li><a href="https://developers.cloudflare.com/workers-ai/models/" target="_blank">Models 列表</a></li>
+      <li><a href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank">Pricing</a></li>
+      <li><a href="https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/" target="_blank">OpenAI Compatibility</a></li>
+      <li><a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank">Your Data and Workers AI（训练政策原文）</a></li>
+      <li><a href="https://developers.cloudflare.com/changelog/post/2026-05-08-planned-model-deprecations/" target="_blank">2026-05-08 Planned Model Deprecations</a></li>
+    </ul>
+
+    <h3>Cloudflare AI Gateway（官方）</h3>
+    <ul>
+      <li><a href="https://developers.cloudflare.com/ai-gateway/reference/pricing/" target="_blank">Pricing</a></li>
+      <li><a href="https://developers.cloudflare.com/ai-gateway/features/" target="_blank">Features 总览</a></li>
+      <li><a href="https://developers.cloudflare.com/ai-gateway/features/caching/" target="_blank">Caching</a></li>
+      <li><a href="https://developers.cloudflare.com/ai-gateway/features/dynamic-routing/" target="_blank">Dynamic Routing</a></li>
+      <li><a href="https://developers.cloudflare.com/ai-gateway/features/unified-billing/" target="_blank">Unified Billing</a></li>
+      <li><a href="https://developers.cloudflare.com/ai-gateway/observability/costs/" target="_blank">Costs / Custom Costs</a></li>
+      <li><a href="https://developers.cloudflare.com/ai-gateway/usage/providers/" target="_blank">Providers 列表</a></li>
+    </ul>
+
+    <h3>Vendor 官方价格页（"原厂"列引用源）</h3>
+    <ul>
+      <li><a href="https://www.anthropic.com/pricing" target="_blank">Anthropic Pricing</a></li>
+      <li><a href="https://openai.com/api/pricing/" target="_blank">OpenAI API Pricing</a></li>
+      <li><a href="https://ai.google.dev/pricing" target="_blank">Google AI Pricing</a></li>
+      <li><a href="https://x.ai/api" target="_blank">xAI API</a></li>
+      <li><a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank">DeepSeek Pricing</a></li>
+    </ul>
+  </section>
+
+  <footer>
+    <strong>本手册数据动态性说明：</strong>模型数量、免费模型清单、token 单价、provider 列表、rate limits、上下文长度都是<strong>实时变化数据</strong>。本手册引用值均带抓取日期（2026-05-18）。OR 以 <code>/api/v1/models</code>、<code>/api/v1/models/count</code>、模型 endpoints 页与 Pricing 页为准；Cloudflare 以 Workers AI Models / Workers AI Pricing / AI Gateway Pricing 与各 features 页为准；任何"vendor 价"必须引用模型方官方价格页。
+  </footer>
+</main>
+</div>
+
+<script>
+// ===== DATA: OpenRouter Top 30 models =====
+// 抓取日 2026-05-18.
+//   orIn/orOut:    OR /api/v1/models pricing
+//   vIn/vOut:      Vendor 官方 pricing page（null 表示 vendor 无公开 API 或无可引用源）
+//   waiId/waiIn/waiOut: Workers AI 托管模型 id 与官方 $/M
+const SNAPSHOT_DATE = '2026-05-18';
+const top20 = [
+  // vIn/vOut: vendor 官方 pricing 页公开值 ($/M)；null 表示无可引用源
+  {rank:1, model:"xiaomi/mimo-v2-pro", vendor:"Xiaomi", region:"cn", category:"frontier",
+    orIn:1.00, orOut:3.00, vIn:null, vOut:null, vendorUrl:null,
+    waiId:null, waiIn:null, waiOut:null, note:"国产闭源 preview"},
+  {rank:2, model:"anthropic/claude-sonnet-4.6", vendor:"Anthropic", region:"us", category:"frontier",
+    orIn:3.00, orOut:15.00, vIn:3.00, vOut:15.00, vendorUrl:"https://www.anthropic.com/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:3, model:"qwen/qwen3.6-plus", vendor:"Alibaba", region:"cn", category:"cheap",
+    orIn:0.325, orOut:1.95, vIn:null, vOut:null, vendorUrl:null,
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:4, model:"anthropic/claude-opus-4.7", vendor:"Anthropic", region:"us", category:"frontier",
+    orIn:5.00, orOut:25.00, vIn:5.00, vOut:25.00, vendorUrl:"https://www.anthropic.com/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:5, model:"google/gemini-3-flash-preview", vendor:"Google", region:"us", category:"frontier",
+    orIn:0.50, orOut:3.00, vIn:null, vOut:null, vendorUrl:"https://ai.google.dev/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:"preview 期价格未公开"},
+  {rank:6, model:"deepseek/deepseek-v4-pro", vendor:"DeepSeek", region:"cn", category:"frontier",
+    orIn:0.435, orOut:0.87, vIn:0.27, vOut:1.10, vendorUrl:"https://api-docs.deepseek.com/quick_start/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:"OR 走 provider 拼盘"},
+  {rank:7, model:"openai/gpt-5", vendor:"OpenAI", region:"us", category:"frontier",
+    orIn:1.25, orOut:10.00, vIn:1.25, vOut:10.00, vendorUrl:"https://openai.com/api/pricing/",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:8, model:"tencent/hy3-preview", vendor:"Tencent", region:"cn", category:"cheap",
+    orIn:0.066, orOut:0.26, vIn:null, vOut:null, vendorUrl:null,
+    waiId:null, waiIn:null, waiOut:null, note:"国产闭源 preview"},
+  {rank:9, model:"moonshotai/kimi-k2.6", vendor:"Moonshot", region:"cn", category:"frontier",
+    orIn:0.73, orOut:3.49, vIn:null, vOut:null, vendorUrl:"https://platform.moonshot.cn/docs/pricing",
+    waiId:"@cf/moonshotai/kimi-k2.6", waiIn:null, waiOut:null, note:"WAI 也托管 ⭐"},
+  {rank:10, model:"z-ai/glm-5.1", vendor:"Z.ai", region:"cn", category:"frontier",
+    orIn:0.98, orOut:3.08, vIn:null, vOut:null, vendorUrl:"https://docs.z.ai/guides/llm/models",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:11, model:"deepseek/deepseek-v4-flash", vendor:"DeepSeek", region:"cn", category:"cheap",
+    orIn:0.112, orOut:0.224, vIn:0.07, vOut:0.28, vendorUrl:"https://api-docs.deepseek.com/quick_start/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:12, model:"google/gemini-2.5-flash", vendor:"Google", region:"us", category:"cheap",
+    orIn:0.30, orOut:2.50, vIn:0.30, vOut:2.50, vendorUrl:"https://ai.google.dev/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:13, model:"x-ai/grok-4.3", vendor:"xAI", region:"us", category:"frontier",
+    orIn:1.25, orOut:2.50, vIn:1.25, vOut:2.50, vendorUrl:"https://x.ai/api",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:14, model:"openai/gpt-5.4", vendor:"OpenAI", region:"us", category:"frontier",
+    orIn:2.50, orOut:15.00, vIn:2.50, vOut:15.00, vendorUrl:"https://openai.com/api/pricing/",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:15, model:"anthropic/claude-opus-4.6", vendor:"Anthropic", region:"us", category:"frontier",
+    orIn:5.00, orOut:25.00, vIn:5.00, vOut:25.00, vendorUrl:"https://www.anthropic.com/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:16, model:"moonshotai/kimi-k2.5", vendor:"Moonshot", region:"cn", category:"cheap",
+    orIn:0.40, orOut:1.90, vIn:null, vOut:null, vendorUrl:"https://platform.moonshot.cn/docs/pricing",
+    waiId:"@cf/moonshotai/kimi-k2.5", waiIn:null, waiOut:null, note:"5-30 alias 到 k2.6 ⭐"},
+  {rank:17, model:"z-ai/glm-5", vendor:"Z.ai", region:"cn", category:"cheap",
+    orIn:0.60, orOut:1.92, vIn:null, vOut:null, vendorUrl:"https://docs.z.ai/guides/llm/models",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:18, model:"google/gemini-2.5-pro", vendor:"Google", region:"us", category:"frontier",
+    orIn:1.25, orOut:10.00, vIn:1.25, vOut:10.00, vendorUrl:"https://ai.google.dev/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:19, model:"qwen/qwen3.6-max-preview", vendor:"Alibaba", region:"cn", category:"frontier",
+    orIn:1.04, orOut:6.24, vIn:null, vOut:null, vendorUrl:null,
+    waiId:null, waiIn:null, waiOut:null, note:"preview"},
+  {rank:20, model:"anthropic/claude-haiku-4.5", vendor:"Anthropic", region:"us", category:"cheap",
+    orIn:1.00, orOut:5.00, vIn:1.00, vOut:5.00, vendorUrl:"https://www.anthropic.com/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:21, model:"meta-llama/llama-3.3-70b-instruct", vendor:"Meta", region:"us", category:"cheap",
+    orIn:0.12, orOut:0.30, vIn:null, vOut:null, vendorUrl:null,
+    waiId:"@cf/meta/llama-3.3-70b-instruct-fp8-fast", waiIn:0.293, waiOut:2.253, note:"开源 / WAI 也托管 ⭐"},
+  {rank:22, model:"meta-llama/llama-3.1-405b-instruct", vendor:"Meta", region:"us", category:"frontier",
+    orIn:0.80, orOut:0.80, vIn:null, vOut:null, vendorUrl:null,
+    waiId:null, waiIn:null, waiOut:null, note:"开源 / OR 多 provider 拼盘"},
+  {rank:23, model:"openai/o3-mini", vendor:"OpenAI", region:"us", category:"frontier",
+    orIn:1.10, orOut:4.40, vIn:1.10, vOut:4.40, vendorUrl:"https://openai.com/api/pricing/",
+    waiId:null, waiIn:null, waiOut:null, note:"推理类"},
+  {rank:24, model:"openai/gpt-4o", vendor:"OpenAI", region:"us", category:"frontier",
+    orIn:2.50, orOut:10.00, vIn:2.50, vOut:10.00, vendorUrl:"https://openai.com/api/pricing/",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:25, model:"anthropic/claude-3.5-sonnet", vendor:"Anthropic", region:"us", category:"frontier",
+    orIn:3.00, orOut:15.00, vIn:3.00, vOut:15.00, vendorUrl:"https://www.anthropic.com/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:"legacy 仍高频"},
+  {rank:26, model:"mistralai/mistral-large", vendor:"Mistral", region:"eu", category:"frontier",
+    orIn:2.00, orOut:6.00, vIn:2.00, vOut:6.00, vendorUrl:"https://mistral.ai/technology",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:27, model:"perplexity/sonar", vendor:"Perplexity", region:"us", category:"cheap",
+    orIn:1.00, orOut:1.00, vIn:1.00, vOut:1.00, vendorUrl:"https://docs.perplexity.ai/guides/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:"带搜索"},
+  {rank:28, model:"cohere/command-r-plus", vendor:"Cohere", region:"us", category:"frontier",
+    orIn:2.50, orOut:10.00, vIn:2.50, vOut:10.00, vendorUrl:"https://cohere.com/pricing",
+    waiId:null, waiIn:null, waiOut:null, note:""},
+  {rank:29, model:"nvidia/nemotron-3-super", vendor:"NVIDIA", region:"us", category:"cheap",
+    orIn:0.20, orOut:0.40, vIn:null, vOut:null, vendorUrl:null,
+    waiId:null, waiIn:null, waiOut:null, note:"开源权重"},
+  {rank:30, model:"nousresearch/hermes-3-llama-3.1-405b", vendor:"Nous Research", region:"us", category:"frontier",
+    orIn:0.90, orOut:0.90, vIn:null, vOut:null, vendorUrl:null,
+    waiId:null, waiIn:null, waiOut:null, note:"开源 / Agent 类"},
+];
+
+// Pre-compute
+top20.forEach(m => {
+  m.orBlend = +(0.3*m.orIn + 0.7*m.orOut).toFixed(3);
+  m.hasWai = !!m.waiId;
+});
+
+// ===== Render =====
+function fmtNum(v) {
+  if (v === null || v === undefined) return '—';
+  if (v < 1) return '$' + v.toFixed(3).replace(/0+$/,'').replace(/\.$/,'.0');
+  return '$' + v.toFixed(2);
+}
+function diffArrow(or, vendor) {
+  // Returns {color, arrow, pct} for OR vs vendor
+  if (vendor === null || vendor === undefined) return {color:'var(--text-2)', arrow:'', pct:''};
+  if (Math.abs(or - vendor) / vendor < 0.02) return {color:'var(--muted)', arrow:'=', pct:''};
+  if (or > vendor) {
+    const pct = ((or - vendor) / vendor * 100).toFixed(0);
+    return {color:'var(--red)', arrow:'↑', pct:'+' + pct + '%'};
+  }
+  const pct = ((vendor - or) / vendor * 100).toFixed(0);
+  return {color:'var(--green)', arrow:'↓', pct:'−' + pct + '%'};
+}
+function fmtOrCell(m) {
+  // OR price with per-direction comparison vs vendor (if vendor known)
+  if (m.vIn !== null && m.vOut !== null) {
+    const din = diffArrow(m.orIn, m.vIn);
+    const dout = diffArrow(m.orOut, m.vOut);
+    const inSty = (din.color !== 'var(--muted)') ? `color:${din.color};font-weight:600;` : '';
+    const outSty = (dout.color !== 'var(--muted)') ? `color:${dout.color};font-weight:600;` : '';
+    // If both 持平
+    if (din.arrow === '=' && dout.arrow === '=') {
+      return `<strong>${fmtNum(m.orIn)} / ${fmtNum(m.orOut)}</strong> <span style="color:var(--muted);font-size:11px;">= 持平</span>`;
+    }
+    return `<strong><span style="${inSty}">${fmtNum(m.orIn)}</span> / <span style="${outSty}">${fmtNum(m.orOut)}</span></strong> ` +
+           (din.arrow ? `<span style="color:${din.color};font-size:10.5px;">${din.arrow}${din.pct?'in':''}</span> ` : '') +
+           (dout.arrow ? `<span style="color:${dout.color};font-size:10.5px;">${dout.arrow}${dout.pct?'out':''}</span>` : '');
+  }
+  // No vendor reference
+  return `<strong>${fmtNum(m.orIn)} / ${fmtNum(m.orOut)}</strong>`;
+}
+function fmtVendorCell(m) {
+  if (m.vIn !== null && m.vOut !== null) {
+    if (m.vendorUrl) return `${fmtNum(m.vIn)} / ${fmtNum(m.vOut)} <a href="${m.vendorUrl}" target="_blank" style="font-size:10px;color:var(--accent);" title="官方价格页">↗</a>`;
+    return `${fmtNum(m.vIn)} / ${fmtNum(m.vOut)}`;
+  }
+  if (m.vendorUrl) return `<a href="${m.vendorUrl}" target="_blank" style="font-size:11.5px;color:var(--accent);" title="官方价格页">见 vendor 页 ↗</a>`;
+  return `<span class="na">—</span>`;
+}
+function fmtCfCell(m) {
+  if (m.hasWai) {
+    const priceStr = (m.waiIn !== null && m.waiOut !== null) ? `${fmtNum(m.waiIn)} / ${fmtNum(m.waiOut)}` : '见 WAI 页';
+    return `<strong style="color:var(--green);">⭐ WAI: ${priceStr}</strong>`;
+  }
+  return `<span style="color:var(--muted);font-size:12px;">AIG 透传 <span style="color:var(--muted);">=</span></span>`;
+}
+function fmtModelId(m) {
+  const id = m.model;
+  if (id.length > 38) return `<code title="${id}" style="font-size:11.5px;">${id.substring(0,35)}…</code>`;
+  return `<code style="font-size:11.5px;">${id}</code>`;
+}
+function renderTable(rows) {
+  const tbody = document.getElementById('top20-body');
+  tbody.innerHTML = rows.map(m => {
+    const flag = m.region === 'cn' ? '🇨🇳' : (m.region === 'eu' ? '🇪🇺' : '🇺🇸');
+    const tag = m.category === 'frontier' ? '<span class="tag preview">前沿</span>' : '<span class="tag free">便宜</span>';
+    return `<tr data-region="${m.region}" data-category="${m.category}" data-wai="${m.hasWai}">
+      <td>#${m.rank}</td>
+      <td>${fmtModelId(m)} ${tag}${m.note ? '<br><span style="font-size:10.5px;color:var(--muted);">'+m.note+'</span>' : ''}</td>
+      <td>${flag} ${m.vendor}</td>
+      <td class="num">${fmtVendorCell(m)}</td>
+      <td class="num">${fmtOrCell(m)}</td>
+      <td class="num">${fmtCfCell(m)}</td>
+    </tr>`;
+  }).join('');
+}
+renderTable(top20);
+
+// ===== Sorting =====
+let sortKey = 'rank', sortAsc = true;
+document.querySelectorAll('#top20-table th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const k = th.dataset.sort;
+    sortAsc = (sortKey === k) ? !sortAsc : true;
+    sortKey = k;
+    const keyMap = { orOut:'orOut', waiOut:'waiOut' };
+    const realKey = keyMap[k] || k;
+    const sorted = [...top20].sort((a,b) => {
+      let va = a[realKey], vb = b[realKey];
+      if (va === null || va === undefined) va = Infinity;
+      if (vb === null || vb === undefined) vb = Infinity;
+      if (typeof va === 'number') return sortAsc ? va-vb : vb-va;
+      return sortAsc ? String(va).localeCompare(vb) : String(vb).localeCompare(va);
+    });
+    const f = document.querySelector('.filter-btn.active').dataset.filter;
+    renderTable(applyFilter(sorted, f));
+  });
+});
+
+// ===== Filters =====
+function applyFilter(rows, f) {
+  if (f === 'all') return rows;
+  if (f === 'us') return rows.filter(r => r.region === 'us');
+  if (f === 'cn') return rows.filter(r => r.region === 'cn');
+  if (f === 'cheap') return rows.filter(r => r.orBlend !== null && r.orBlend <= 1);
+  if (f === 'frontier') return rows.filter(r => r.category === 'frontier');
+  if (f === 'orWai') return rows.filter(r => r.hasWai);
+  return rows;
+}
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderTable(applyFilter(top20, btn.dataset.filter));
+  });
+});
+
+// ===== Tabs =====
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+tab).classList.add('active');
+  });
+});
+
+// ===== Charts =====
+Chart.defaults.color = '#374151';
+Chart.defaults.borderColor = '#e5e7eb';
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const COLORS = {
+  or: '#0e7490', orig: '#6d28d9', cf: '#c2410c',
+  us: '#1d4ed8', cn: '#b91c1c',
+  green: '#047857', yellow: '#ca8a04', red: '#b91c1c'
+};
+
+// Scatter: input vs output (log-log), OR price only (snapshot 2026-05-18)
+const orRows = top20.filter(m => m.orIn !== null && m.orIn > 0);
+new Chart(document.getElementById('chart-scatter'), {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: '🇺🇸 美国',
+      data: orRows.filter(m=>m.region==='us').map(m => ({x:m.orIn,y:m.orOut,model:m.model})),
+      backgroundColor: COLORS.us, pointRadius:7
+    },{
+      label: '🇨🇳 中国',
+      data: orRows.filter(m=>m.region==='cn').map(m => ({x:m.orIn,y:m.orOut,model:m.model})),
+      backgroundColor: COLORS.cn, pointRadius:7
+    },{
+      label: '🇪🇺 欧洲',
+      data: orRows.filter(m=>m.region==='eu').map(m => ({x:m.orIn,y:m.orOut,model:m.model})),
+      backgroundColor: '#0F6E56', pointRadius:7
+    }]
+  },
+  options: {
+    scales: {
+      x: { type:'logarithmic', title:{display:true,text:'输入 $/M (log) · 抓取日 '+SNAPSHOT_DATE}, grid:{color:'#f3f4f6'} },
+      y: { type:'logarithmic', title:{display:true,text:'输出 $/M (log)'}, grid:{color:'#f3f4f6'} }
+    },
+    plugins: { tooltip:{callbacks:{label:c=>`${c.raw.model}: $${c.raw.x} in / $${c.raw.y} out`}} }
+  }
+});
+
+// Monthly cost (OpenRouter snapshot) — only OR-priced rows
+const monthlySorted = orRows.map(m => ({...m, cost: m.orIn*10 + m.orOut*30})).sort((a,b)=>a.cost-b.cost);
+new Chart(document.getElementById('chart-monthly'), {
+  type: 'bar',
+  data: {
+    labels: monthlySorted.map(m => m.model),
+    datasets: [{
+      label: '月成本 USD',
+      data: monthlySorted.map(m => +m.cost.toFixed(2)),
+      backgroundColor: monthlySorted.map(m => m.cost < 50 ? '#047857' : m.cost < 200 ? '#ca8a04' : m.cost < 500 ? '#c2410c' : '#b91c1c'),
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    scales: { x: { title:{display:true,text:'USD / 月（10M 输入 + 30M 输出 tokens，OR 单价 '+SNAPSHOT_DATE+'）'}, grid:{color:'#f3f4f6'} },
+              y: { grid:{display:false} } },
+    plugins: { legend:{display:false}, tooltip:{callbacks:{label:c=>'$'+c.parsed.x.toLocaleString()+'  / 月'}} }
+  }
+});
+
+// Cost structure (stacked bar): $1000 token spend across 5 routes
+// OR BYOK ≤1M req/月：用半透明红块（值 = 25，是 OR PAYG 55 的约一半）表示"超 1M 才生效，可有可无"
+new Chart(document.getElementById('chart-cost-structure'), {
+  type: 'bar',
+  data: {
+    labels: [
+      'Vendor 直连',
+      'CF AI Gateway BYOK',
+      'OpenRouter BYOK (≤1M req/月)',
+      'CF Unified Billing',
+      'OpenRouter PAYG'
+    ],
+    datasets: [
+      { label:'Token 成本（vendor list price）', data:[1000, 1000, 1000, 1000, 1000], backgroundColor:COLORS.or},
+      { label:'网关 / 平台费 / 充值费',
+        data:[0, 0, 25, 50, 55],
+        backgroundColor:[
+          'rgba(216,90,48,0)',           // Vendor
+          'rgba(216,90,48,0)',           // CF AIG BYOK
+          'rgba(216,90,48,0.35)',        // OR BYOK ≤1M — 半透明
+          'rgba(216,90,48,1)',           // CF UB
+          'rgba(216,90,48,1)'            // OR PAYG
+        ],
+        borderColor:[
+          'rgba(216,90,48,0)',
+          'rgba(216,90,48,0)',
+          '#D85A30',                     // OR BYOK 实色边框
+          'rgba(216,90,48,0)',
+          'rgba(216,90,48,0)'
+        ],
+        borderWidth:[0,0,1.5,0,0],
+      },
+    ]
+  },
+  options: {
+    indexAxis:'y',
+    scales:{x:{stacked:true,title:{display:true,text:'USD / 月（每 $1,000 token 消费）'}, grid:{color:'#f3f4f6'}}, y:{stacked:true, grid:{display:false}}},
+    plugins:{
+      legend:{position:'top'},
+      tooltip:{callbacks:{label:c => {
+        if (c.dataIndex === 2 && c.datasetIndex === 1) return '半透明 = 超 1M req/月才生效';
+        return c.dataset.label + ': $' + c.parsed.x;
+      }}}
+    }
+  }
+});
+
+// Business model bubble chart — OR & CF (整体) 都在右上"全覆盖"象限
+new Chart(document.getElementById('chart-business-model'), {
+  type: 'bubble',
+  data: {
+    datasets: [
+      {label:'⭐ Cloudflare (WAI + AIG 整体)', data:[{x:8,y:8.5,r:22}], backgroundColor:COLORS.cf, borderColor:'#000', borderWidth:3},
+      {label:'⭐ OpenRouter', data:[{x:9.5,y:9,r:22}], backgroundColor:COLORS.or, borderColor:'#000', borderWidth:3},
+      {label:'原生 API（OpenAI/Anthropic/Google）', data:[{x:2,y:10,r:18}], backgroundColor:COLORS.orig, borderWidth:0},
+      {label:'Together / Fireworks / DeepInfra', data:[{x:5,y:4,r:14}], backgroundColor:COLORS.green, borderWidth:0},
+      {label:'Groq', data:[{x:3,y:3.5,r:11}], backgroundColor:COLORS.yellow, borderWidth:0},
+      {label:'AWS Bedrock / Azure / Vertex', data:[{x:6,y:7,r:17}], backgroundColor:'#9ca3af', borderWidth:0},
+      {label:'LiteLLM 自托管', data:[{x:9,y:4,r:11}], backgroundColor:COLORS.us, borderWidth:0},
+      {label:'Ollama / vLLM 本地', data:[{x:8,y:2,r:9}], backgroundColor:'#6b7280', borderWidth:0},
+    ]
+  },
+  options: {
+    scales: {
+      x: { min:0, max:10, title:{display:true,text:'← 厂商深度（仅本家 1 → 聚合多家 10）→'}, grid:{color:'#f3f4f6'}},
+      y: { min:0, max:10, title:{display:true,text:'← 模型覆盖（仅开源 1 → 闭源全有 10）→'}, grid:{color:'#f3f4f6'}}
+    },
+    plugins: { tooltip: {callbacks:{label:c=>c.dataset.label}} }
+  }
+});
+
+// === CF coverage chart (illustrative, no hard totals) ===
+new Chart(document.getElementById('chart-cf-coverage'), {
+  type:'bar',
+  data:{
+    labels:[
+      '闭源旗舰 (GPT/Claude/Gemini/Grok)',
+      '闭源国产 (Qwen Plus / Kimi / GLM 等)',
+      '开源 Llama / Qwen / Mistral / DeepSeek / Gemma',
+      'GPT-OSS / Phi / Nemotron',
+      'Embeddings / Vision / ASR / 翻译'
+    ],
+    datasets:[
+      {label:'OpenRouter (示意分布)',          data:[12, 30, 150, 50, 40], backgroundColor:COLORS.or},
+      {label:'Cloudflare Workers AI (示意)',  data:[0,  0,  30,  10, 25], backgroundColor:COLORS.cf},
+    ]
+  },
+  options:{
+    scales:{ x:{title:{display:true,text:'模型数（示意，非精确，具体以官方 Models 页为准）'}, grid:{color:'#f3f4f6'}}, y:{grid:{display:false}}},
+    indexAxis:'y',
+    plugins:{legend:{position:'top'}, tooltip:{callbacks:{label:c=>c.dataset.label+': 示意 ~'+c.parsed.x+' 个'}}}
+  }
+});
+
+// === Open-source $/M tokens comparison (only entries we can cite) ===
+// CF: Workers AI Pricing page; OR: /v1/models snapshot
+const cfModels = [
+  { m:'Llama 3.1 8B Instruct (fp8-fast)',  orIn:0.06,  orOut:0.06,  cfIn:0.045, cfOut:0.384 },
+  { m:'Llama 3.1 70B Instruct (fp8-fast)', orIn:0.12,  orOut:0.30,  cfIn:0.293, cfOut:2.253 },
+];
+new Chart(document.getElementById('chart-cf-cost'), {
+  type:'bar',
+  data:{
+    labels: cfModels.map(c=>c.m),
+    datasets:[
+      {label:'OpenRouter (typical Llama provider endpoint)', data: cfModels.map(c => +(c.orIn*10 + c.orOut*30).toFixed(2)), backgroundColor:COLORS.or},
+      {label:'Cloudflare Workers AI (官方 $/M)', data: cfModels.map(c => +(c.cfIn*10 + c.cfOut*30).toFixed(2)), backgroundColor:COLORS.cf},
+    ]
+  },
+  options:{
+    scales:{ y:{title:{display:true,text:'USD / 月（10M in + 30M out tokens）'}, grid:{color:'#f3f4f6'}}, x:{grid:{display:false}}},
+    plugins:{legend:{position:'top'}, tooltip:{callbacks:{label:c=>c.dataset.label+': $'+c.parsed.y.toFixed(2)}}}
+  }
+});
+
+// ===== Active nav highlight =====
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('.nav-link');
+window.addEventListener('scroll', () => {
+  let cur = '';
+  sections.forEach(s => { if (window.scrollY >= s.offsetTop - 200) cur = s.id; });
+  navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#'+cur));
+});
+</script>
+</body>
+</html>
